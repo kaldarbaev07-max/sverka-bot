@@ -6,7 +6,7 @@ const PORT = process.env.PORT || 3000;
 
 // !!! ПОМЕНЯЙ НА СВОЙ НОМЕР АДМИНА !!!
 // Формат: код страны без + , например для Кыргызстана 996700123456
-const ADMIN_NUMBER = 'const ADMIN_NUMBER = '996501800801@c.us';';
+const ADMIN_NUMBER = '996501800801@c.us';
 
 const client = new Client({
   authStrategy: new LocalAuth(),
