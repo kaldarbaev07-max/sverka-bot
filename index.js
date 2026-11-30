@@ -127,15 +127,61 @@ function findPrice(line, forcedClient) {
 }
 
 function totalOf(arr) { return arr.reduce((s, x) => s + x.total, 0); }
+
 function sverkaText() {
   const n = totalOf(day.nalichka), b = totalOf(day.beznal), d = totalOf(day.dolg);
-  return `🧾 *СВЕРКА ЗА ДЕНЬ*\n\n💵 Наличка: ${n} сом (${day.nalichka.length} поз.)\n💳 Безнал: ${b} сом (${day.beznal.length} поз.)\n➖ Долг: ${d} сом (${day.dolg.length} поз.)\n—————————\n📦 ИТОГО: *${n+b+d} сом*`;
+  return `🧾 *СВЕРКА ЗА ДЕНЬ*\n\n💵 Наличка: ${n} сом (${day.nalichka.length} поз.)\n💳 Безнал: ${b} сом (${day.beznal.length} поз.)\n➖ Долг: ${d} сом (${day.dolg.length} поз.)\n—————————\n📦 ИТОГО: *${n+b+d} сом*\n\nНапиши /yagody - сколько каждой ягоды продано`;
+}
+
+// НОВОЕ: группировка по ягодам
+function normalizeName(name) {
+  let n = name.toLowerCase();
+  // убираем префикс клиента "вкус востока - "
+  for (const c of Object.keys(CLIENT_PRICES)) {
+    if (n.startsWith(c + ' - ')) n = n.slice(c.length + 3);
+  }
+  n = n.replace(' (исправлено)', '').replace(' (бах, исправлено)', '').replace(' (бах)', '').replace('лёд (кубик)', 'лёд').trim();
+  // приводим все формы к одной: клубники -> клубника, малины -> малина и т.д.
+  const map = {
+    'клубники': 'клубника', 'клубнику': 'клубника',
+    'малины': 'малина', 'малину': 'малина',
+    'смородины': 'смородина', 'смородину': 'смородина',
+    'черная смородина': 'смородина черная', 'черной смородины': 'смородина черная',
+    'красная смородина': 'смородина красная', 'красной смородины': 'смородина красная',
+    'облепихи': 'облепиха', 'облепиху': 'облепиха',
+    'ежевики': 'ежевика', 'вишни': 'вишня', 'голубики': 'голубика', 'клюквы': 'клюква',
+    'черники': 'черника', 'брусники': 'брусника', 'ананаса': 'ананас',
+    'маракуйи': 'маракуйя', 'маракуя': 'маракуйя', 'маракуй': 'маракуйя', 'маракуйю': 'маракуйя',
+    'меда': 'мед', 'мёд': 'мед', 'льда': 'лёд', 'лед': 'лёд',
+    'пюре малины': 'пюре малина', 'пюре вишни': 'пюре вишня', 'пюре банана': 'пюре банан',
+    'пюре клубники': 'пюре клубника', 'пюре облепихи': 'пюре облепиха', 'пюре черники': 'пюре черника',
+    'пюре смородины': 'пюре смородина', 'пюре яблока': 'пюре яблоко', 'пюре ананаса': 'пюре ананас', 'пюре маракуйи': 'пюре маракуя', 'пюре маракуй': 'пюре маракуя',
+  };
+  if (map[n]) n = map[n];
+  return n;
+}
+
+function yagodyText() {
+  const all = [...day.nalichka, ...day.beznal, ...day.dolg];
+  if (!all.length) return 'Сегодня еще ничего не продано.';
+  const groups = {};
+  for (const item of all) {
+    const key = normalizeName(item.name);
+    if (!groups[key]) groups[key] = { qty: 0, total: 0 };
+    groups[key].qty += item.qty;
+    groups[key].total += item.total;
+  }
+  const sorted = Object.entries(groups).sort((a,b) => b[1].qty - a[1].qty);
+  let lines = sorted.map(([name, v]) => {
+    const pretty = name.charAt(0).toUpperCase() + name.slice(1);
+    return `${pretty}: ${v.qty}кг - ${v.total} сом`;
+  });
+  const totalQty = all.reduce((s,x) => s + x.qty, 0);
+  const totalSum = all.reduce((s,x) => s + x.total, 0);
+  return `🍓 *ПРОДАЖИ ЗА ДЕНЬ - ПО ЯГОДАМ*\n\n${lines.join('\n')}\n—————————\n📦 Всего: *${totalQty}кг - ${totalSum} сом*`;
 }
 
 function addOne(line, type, client) {
-  // ИСПРАВЛЕНО: берем ПОСЛЕДНЕЕ число как количество
-  // "Аграбах, Токтогула 112/1-15кг" = 15кг, а не 112кг
-  // "Аграбах, Токтогула 112/1 - 15" = 15кг, а не 112кг
   const all = [...line.matchAll(/(\d+[.,]?\d*)\s*(кг|kg)?/gi)];
   if (!all.length) return { error: 'нет количества' };
   let withKg = all.filter(x => x[2]);
@@ -157,8 +203,10 @@ function isClientHeader(line) {
   return false;
 }
 
-bot.start((ctx) => ctx.reply('Привет! Бот сверки.\n\nНапиши: наличка\nПотом кидай заявки.\n\n/sverka - итог\n/sbros - обнулить'));
+bot.start((ctx) => ctx.reply('Привет! Бот сверки.\n\nНапиши: наличка\nПотом кидай заявки.\n\n/sverka - итог по деньгам\n/yagody - итог по ягодам\n/sbros - обнулить'));
 bot.command('sverka', (ctx) => ctx.replyWithMarkdown(sverkaText()));
+bot.command('yagody', (ctx) => ctx.replyWithMarkdown(yagodyText()));
+bot.command('prodazhi', (ctx) => ctx.replyWithMarkdown(yagodyText()));
 bot.command('sbros', (ctx) => { day = { nalichka: [], beznal: [], dolg: [] }; userMode = {}; userClient = {}; ctx.reply('День обнулен ✅ Напиши: наличка'); });
 
 bot.on('text', (ctx) => {
@@ -169,6 +217,7 @@ bot.on('text', (ctx) => {
   if (low === 'безнал') { userMode[userId] = 'beznal'; userClient[userId] = null; return ctx.reply('✅ Режим: БЕЗНАЛ\nКидай заявки по одной.'); }
   if (low === 'долг') { userMode[userId] = 'dolg'; userClient[userId] = null; return ctx.reply('✅ Режим: ДОЛГ\nКидай заявки по одной.'); }
   if (low === 'сверка' || low === '/sverka') return ctx.replyWithMarkdown(sverkaText());
+  if (low === 'ягоды' || low === 'по ягодам' || low === 'продажи' || low === '/yagody' || low === '/prodazhi') return ctx.replyWithMarkdown(yagodyText());
   if (low === 'сброс' || low === '/sbros') { day = { nalichka: [], beznal: [], dolg: [] }; userMode = {}; userClient = {}; return ctx.reply('День обнулен ✅'); }
   if (low.startsWith('сдал')) {
     const m = text.match(/(\d+)/);
