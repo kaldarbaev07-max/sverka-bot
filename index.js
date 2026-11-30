@@ -29,7 +29,6 @@ const CLIENT_PRICES = {
   'мубарак': { 'клубника': 220, 'клубники': 220, 'малина': 340, 'малины': 340, 'черная смородина': 640, 'смородина': 640, 'смородины': 640, 'облепиха': 340, 'облепихи': 340, 'манго': 600, 'маракуйя': 780, 'маракуя': 780, 'маракуйи': 780, 'маракуй': 780 },
 };
 
-// ===== НЕЧЕТКИЙ ПОИСК - исправляет опечатки =====
 function levenshtein(a, b) {
   const m = a.length, n = b.length;
   const dp = Array.from({length: m+1}, (_, i) => [i, ...Array(n).fill(0)]);
@@ -39,34 +38,52 @@ function levenshtein(a, b) {
   }
   return dp[m][n];
 }
-// Находит самое похожее слово, если ошибка в 1-2 буквах
 function fuzzyFind(word, candidates) {
   word = word.toLowerCase().replace(/[^а-яa-z]/g,'');
-  if (!word) return null;
+  if (!word || word.length < 4) return null;
   let best = null, bestDist = 99;
   for (const c of candidates) {
     const cleanC = c.toLowerCase().replace(/[^а-яa-z]/g,'');
     const d = levenshtein(word, cleanC);
-    // Допуск: короткие слова - 1 ошибка, длинные - 2 ошибки
     const allow = cleanC.length <= 5 ? 1 : 2;
     if (d <= allow && d < bestDist) { best = c; bestDist = d; }
   }
   return best;
 }
-// Ищет клиента с опечаткой: "Муборак" -> "мубарак"
 function extractClientFuzzy(text) {
   if (!text) return null;
   const low = text.toLowerCase();
   for (const c of Object.keys(CLIENT_PRICES)) if (low.includes(c)) return c;
-  // Нет точного - пробуем по словам
-  const words = low.split(/[\s,]+/);
-  for (const w of words) {
-    const found = fuzzyFind(w, Object.keys(CLIENT_PRICES).flatMap(c => c.split(' ')));
-    if (found) {
-      for (const c of Object.keys(CLIENT_PRICES)) if (c.includes(found)) return c;
+  const words = low.split(/[\s,]+/).filter(w => w.length >= 3);
+  for (const client of Object.keys(CLIENT_PRICES)) {
+    const clientWords = client.split(' ');
+    if (clientWords.length === 1) {
+      for (const w of words) if (fuzzyFind(w, [client])) return client;
+    } else {
+      let matched = 0;
+      for (const cw of clientWords) for (const w of words) if (fuzzyFind(w, [cw])) { matched++; break; }
+      if (matched === clientWords.length) return client;
     }
   }
   return null;
+}
+
+// НОВОЕ: телефон, время, заметки - не товар, пропускаем
+function isIgnoreLine(line) {
+  const t = line.trim();
+  const low = t.toLowerCase();
+  // Телефон: +996 502 687 060, 0550 123456, 996502687060
+  if (/^\+?[\d\s\-()]{9,}$/.test(t)) return true;
+  if (/^\+?996/.test(t.replace(/[\s\-()]/g,''))) return true;
+  if (/тел|телефон|номер/.test(low)) return true;
+  // Время: К 14:00, к 14:00, до 15:00, к 14, в 14:00
+  if (/^\s*(к|до|в|на)\s*\d{1,2}[:.]\d{2}/.test(low)) return true;
+  if (/^\s*к\s*\d{1,2}\s*$/ .test(low)) return true;
+  // Только эмодзи / знаки: ‼️‼️, !!!, 👍
+  if (/^[^а-яa-z0-9]+$/i.test(t)) return true;
+  // Слова-заметки без кг и без ягоды: "срочно", "пожалуйста", "доставка"
+  if (/срочно|пожалуйста|доставка|курьер|позвонить|позвоните/.test(low) && !low.includes('кг') && !low.includes('kg')) return true;
+  return false;
 }
 
 const ICE_PRICE = 30;
@@ -86,14 +103,10 @@ function findPrice(line, forcedClient) {
       let prod = k.replace('пюре ', '');
       if (clean.includes(prod)) return { name: `${k} (бах)`, price: PRICES[k] };
     }
-    // пюре с опечаткой
     const words = clean.split(/[\s-]+/);
     for (const w of words) {
       const f = fuzzyFind(w, keysPure.map(k => k.replace('пюре ','')));
-      if (f) {
-        const full = 'пюре ' + f;
-        return { name: `${full} (бах, исправлено)`, price: PRICES[full] || 580 };
-      }
+      if (f) { const full = 'пюре ' + f; return { name: `${full} (бах, исправлено)`, price: PRICES[full] || 580 }; }
     }
   }
   let clientName = extractClient(line) || extractClient(forcedClient);
@@ -101,7 +114,6 @@ function findPrice(line, forcedClient) {
     const cp = CLIENT_PRICES[clientName];
     const keys = Object.keys(cp).sort((a,b) => b.length - a.length);
     for (const k of keys) if (low.includes(k)) return { name: `${clientName} - ${k}`, price: cp[k] };
-    // Опечатка в ягоде у особого клиента
     const words = low.split(/[\s-]+/);
     for (const w of words) {
       const f = fuzzyFind(w, Object.keys(cp));
@@ -111,7 +123,6 @@ function findPrice(line, forcedClient) {
   }
   const keys = Object.keys(PRICES).sort((a,b) => b.length - a.length);
   for (const k of keys) if (low.includes(k)) return { name: k, price: PRICES[k] };
-  // Опечатка в общем прайсе
   const words = low.split(/[\s-]+/);
   for (const w of words) {
     const f = fuzzyFind(w, Object.keys(PRICES));
@@ -139,8 +150,8 @@ function addOne(line, type, client) {
 
 function isClientHeader(line) {
   const t = line.trim();
+  if (t.endsWith(':') && !t.toLowerCase().includes('кг') && !t.toLowerCase().includes('kg')) return true;
   if (/\d/.test(t)) return false;
-  if (t.endsWith(':')) return true;
   if (extractClient(t)) return true;
   if (t.includes(',')) return true;
   return false;
@@ -177,6 +188,7 @@ bot.on('text', (ctx) => {
     if (/^(наличка|безнал|долг)/i.test(lines[0])) startIdx = 1;
     let currentClient = userClient[userId] || null;
     let msgs = [];
+    let notes = [];
     let orderTotal = 0;
     for (let i = startIdx; i < lines.length; i++) {
       const line = lines[i];
@@ -186,12 +198,16 @@ bot.on('text', (ctx) => {
         msgs.push(`📍 ${currentClient}:`);
         continue;
       }
+      if (isIgnoreLine(line)) { notes.push(line); continue; }
       const r = addOne(line, mode, currentClient);
       if (r.error) msgs.push(`⚠️ ${r.error}`);
       else { msgs.push(`  ${line} = ${r.total} сом (${r.qty}кг x ${r.price} - ${r.name})`); orderTotal += r.total; }
     }
-    return ctx.reply(msgs.join('\n') + `\n\nСумма этой заявки: ${orderTotal} сом\nИтого ${mode}: ${totalOf(day[mode])} сом`);
+    let out = msgs.join('\n') + `\n\nСумма этой заявки: ${orderTotal} сом\nИтого ${mode}: ${totalOf(day[mode])} сом`;
+    if (notes.length) out += `\n📝 Заметка (не считалось): ${notes.join(', ')}`;
+    return ctx.reply(out);
   }
+  if (isIgnoreLine(text)) return ctx.reply(`📝 Понял, заметка: ${text}\nНе считал как товар.`);
   if (isClientHeader(text)) {
     const c = text.replace(':', '').trim();
     userClient[userId] = c;
