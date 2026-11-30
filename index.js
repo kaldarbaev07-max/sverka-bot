@@ -2,40 +2,79 @@ const { Telegraf } = require('telegraf');
 const bot = new Telegraf(process.env.BOT_TOKEN);
 
 const PRICES = {
-  'клубника': 270, 'малина': 380,
-  'смородина черная': 660, 'черная смородина': 660, 'смородина': 660,
-  'смородина красная': 310, 'красная смородина': 310,
-  'облепиха': 360, 'ежевика': 340, 'вишня': 550, 'голубика': 590,
-  'клюква': 620, 'черника': 600, 'брусника': 580,
-  'манго': 600, 'ананас': 500, 'маракуйя': 790, 'маракуя': 780, 'мед': 350,
-  'шин лайн': 300, 'шинлайн': 300, 'умут': 280,
-  'пюре манго': 580, 'пюре маракуя': 780, 'пюре ананас': 630,
-  'пюре малина': 640, 'пюре вишня': 540, 'пюре банан': 570,
-  'пюре клубника': 480, 'пюре облепиха': 510, 'пюре черника': 830,
-  'пюре смородина': 730, 'пюре яблоко': 480,
-  'кубик': 30, 'лед': 30, 'лёд': 30,
+  'клубника': 270, 'клубники': 270, 'клубнику': 270,
+  'малина': 380, 'малины': 380, 'малину': 380,
+  'смородина черная': 660, 'черная смородина': 660, 'смородина': 660, 'смородины': 660, 'смородину': 660, 'черной смородины': 660,
+  'смородина красная': 310, 'красная смородина': 310, 'красной смородины': 310,
+  'облепиха': 360, 'облепихи': 360, 'облепиху': 360,
+  'ежевика': 340, 'ежевики': 340, 'вишня': 550, 'вишни': 550,
+  'голубика': 590, 'голубики': 590, 'клюква': 620, 'клюквы': 620,
+  'черника': 600, 'черники': 600, 'брусника': 580, 'брусники': 580,
+  'манго': 600, 'ананас': 500, 'ананаса': 500,
+  'маракуйя': 790, 'маракуя': 780, 'маракуйи': 780, 'маракуй': 780, 'маракуйю': 780,
+  'мед': 350, 'меда': 350, 'мёд': 350, 'шин лайн': 300, 'шинлайн': 300, 'умут': 280,
+  'пюре манго': 580, 'пюре маракуя': 780, 'пюре маракуйи': 780, 'пюре маракуй': 780, 'пюре ананас': 630, 'пюре ананаса': 630,
+  'пюре малина': 640, 'пюре малины': 640, 'пюре вишня': 540, 'пюре вишни': 540, 'пюре банан': 570, 'пюре банана': 570,
+  'пюре клубника': 480, 'пюре клубники': 480, 'пюре облепиха': 510, 'пюре облепихи': 510, 'пюре черника': 830, 'пюре черники': 830,
+  'пюре смородина': 730, 'пюре смородины': 730, 'пюре яблоко': 480, 'пюре яблока': 480,
+  'кубик': 30, 'лед': 30, 'лёд': 30, 'льда': 30,
 };
 
 const CLIENT_PRICES = {
-  'вкус востока': { 'клубника': 250, 'малина': 350, 'черная смородина': 650, 'смородина': 650, 'красная смородина': 300, 'смородина красная': 300, 'облепиха': 350, 'ежевика': 330, 'вишня': 520, 'голубика': 590, 'клюква': 620, 'маракуйя': 780, 'маракуя': 780, 'манго': 600 },
-  'иксиан': { 'клубника': 250, 'малина': 350, 'черная смородина': 650, 'смородина': 650, 'красная смородина': 300, 'смородина красная': 300, 'облепиха': 350, 'ежевика': 330, 'вишня': 520, 'голубика': 590, 'клюква': 620, 'маракуйя': 780, 'маракуя': 780, 'манго': 600 },
-  'макаронная': { 'клубника': 250, 'малина': 350, 'черная смородина': 640, 'смородина': 640, 'ананас': 500, 'облепиха': 340, 'клюква': 580 },
-  'ван бакс': { 'клубника': 250, 'малина': 350, 'облепиха': 350, 'мед': 320 },
-  'ванбакс': { 'клубника': 250, 'малина': 350, 'облепиха': 350, 'мед': 320 },
-  'мубарак': { 'клубника': 220, 'малина': 340, 'черная смородина': 640, 'смородина': 640, 'облепиха': 340, 'манго': 600, 'маракуйя': 780, 'маракуя': 780 },
+  'вкус востока': { 'клубника': 250, 'клубники': 250, 'малина': 350, 'малины': 350, 'черная смородина': 650, 'смородина': 650, 'смородины': 650, 'красная смородина': 300, 'смородина красная': 300, 'облепиха': 350, 'облепихи': 350, 'ежевика': 330, 'ежевики': 330, 'вишня': 520, 'вишни': 520, 'голубика': 590, 'голубики': 590, 'клюква': 620, 'клюквы': 620, 'маракуйя': 780, 'маракуя': 780, 'маракуйи': 780, 'маракуй': 780, 'манго': 600 },
+  'иксиан': { 'клубника': 250, 'клубники': 250, 'малина': 350, 'малины': 350, 'черная смородина': 650, 'смородина': 650, 'смородины': 650, 'красная смородина': 300, 'смородина красная': 300, 'облепиха': 350, 'облепихи': 350, 'ежевика': 330, 'ежевики': 330, 'вишня': 520, 'вишни': 520, 'голубика': 590, 'голубики': 590, 'клюква': 620, 'клюквы': 620, 'маракуйя': 780, 'маракуя': 780, 'маракуйи': 780, 'маракуй': 780, 'манго': 600 },
+  'макаронная': { 'клубника': 250, 'клубники': 250, 'малина': 350, 'малины': 350, 'черная смородина': 640, 'смородина': 640, 'смородины': 640, 'ананас': 500, 'ананаса': 500, 'облепиха': 340, 'облепихи': 340, 'клюква': 580, 'клюквы': 580 },
+  'ван бакс': { 'клубника': 250, 'клубники': 250, 'малина': 350, 'малины': 350, 'облепиха': 350, 'облепихи': 350, 'мед': 320, 'меда': 320, 'мёд': 320 },
+  'ванбакс': { 'клубника': 250, 'клубники': 250, 'малина': 350, 'малины': 350, 'облепиха': 350, 'облепихи': 350, 'мед': 320, 'меда': 320, 'мёд': 320 },
+  'мубарак': { 'клубника': 220, 'клубники': 220, 'малина': 340, 'малины': 340, 'черная смородина': 640, 'смородина': 640, 'смородины': 640, 'облепиха': 340, 'облепихи': 340, 'манго': 600, 'маракуйя': 780, 'маракуя': 780, 'маракуйи': 780, 'маракуй': 780 },
 };
+
+// ===== НЕЧЕТКИЙ ПОИСК - исправляет опечатки =====
+function levenshtein(a, b) {
+  const m = a.length, n = b.length;
+  const dp = Array.from({length: m+1}, (_, i) => [i, ...Array(n).fill(0)]);
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
+    dp[i][j] = Math.min(dp[i-1][j]+1, dp[i][j-1]+1, dp[i-1][j-1] + (a[i-1]===b[j-1]?0:1));
+  }
+  return dp[m][n];
+}
+// Находит самое похожее слово, если ошибка в 1-2 буквах
+function fuzzyFind(word, candidates) {
+  word = word.toLowerCase().replace(/[^а-яa-z]/g,'');
+  if (!word) return null;
+  let best = null, bestDist = 99;
+  for (const c of candidates) {
+    const cleanC = c.toLowerCase().replace(/[^а-яa-z]/g,'');
+    const d = levenshtein(word, cleanC);
+    // Допуск: короткие слова - 1 ошибка, длинные - 2 ошибки
+    const allow = cleanC.length <= 5 ? 1 : 2;
+    if (d <= allow && d < bestDist) { best = c; bestDist = d; }
+  }
+  return best;
+}
+// Ищет клиента с опечаткой: "Муборак" -> "мубарак"
+function extractClientFuzzy(text) {
+  if (!text) return null;
+  const low = text.toLowerCase();
+  for (const c of Object.keys(CLIENT_PRICES)) if (low.includes(c)) return c;
+  // Нет точного - пробуем по словам
+  const words = low.split(/[\s,]+/);
+  for (const w of words) {
+    const found = fuzzyFind(w, Object.keys(CLIENT_PRICES).flatMap(c => c.split(' ')));
+    if (found) {
+      for (const c of Object.keys(CLIENT_PRICES)) if (c.includes(found)) return c;
+    }
+  }
+  return null;
+}
 
 const ICE_PRICE = 30;
 let day = { nalichka: [], beznal: [], dolg: [] };
 let userMode = {};
 let userClient = {};
 
-function extractClient(text) {
-  if (!text) return null;
-  const low = text.toLowerCase();
-  for (const c of Object.keys(CLIENT_PRICES)) if (low.includes(c)) return c;
-  return null;
-}
+function extractClient(text) { return extractClientFuzzy(text); }
 
 function findPrice(line, forcedClient) {
   let low = line.toLowerCase();
@@ -47,16 +86,37 @@ function findPrice(line, forcedClient) {
       let prod = k.replace('пюре ', '');
       if (clean.includes(prod)) return { name: `${k} (бах)`, price: PRICES[k] };
     }
+    // пюре с опечаткой
+    const words = clean.split(/[\s-]+/);
+    for (const w of words) {
+      const f = fuzzyFind(w, keysPure.map(k => k.replace('пюре ','')));
+      if (f) {
+        const full = 'пюре ' + f;
+        return { name: `${full} (бах, исправлено)`, price: PRICES[full] || 580 };
+      }
+    }
   }
   let clientName = extractClient(line) || extractClient(forcedClient);
   if (clientName) {
     const cp = CLIENT_PRICES[clientName];
     const keys = Object.keys(cp).sort((a,b) => b.length - a.length);
     for (const k of keys) if (low.includes(k)) return { name: `${clientName} - ${k}`, price: cp[k] };
+    // Опечатка в ягоде у особого клиента
+    const words = low.split(/[\s-]+/);
+    for (const w of words) {
+      const f = fuzzyFind(w, Object.keys(cp));
+      if (f) return { name: `${clientName} - ${f} (исправлено)`, price: cp[f] };
+    }
     return { name: `${clientName} - лёд (кубик)`, price: ICE_PRICE };
   }
   const keys = Object.keys(PRICES).sort((a,b) => b.length - a.length);
   for (const k of keys) if (low.includes(k)) return { name: k, price: PRICES[k] };
+  // Опечатка в общем прайсе
+  const words = low.split(/[\s-]+/);
+  for (const w of words) {
+    const f = fuzzyFind(w, Object.keys(PRICES));
+    if (f) return { name: `${f} (исправлено)`, price: PRICES[f] };
+  }
   return { name: 'лёд (кубик)', price: ICE_PRICE };
 }
 
@@ -77,13 +137,11 @@ function addOne(line, type, client) {
   return { ok: true, qty, name: found.name, price: found.price, total, typeTotal: totalOf(day[type]) };
 }
 
-// ИСПРАВЛЕНО: шапка - это строка без цифр, с двоеточием ИЛИ с именем особого клиента, ИЛИ просто "Мубарак, киев"
 function isClientHeader(line) {
   const t = line.trim();
-  if (/\d/.test(t)) return false; // есть цифра - это товар
+  if (/\d/.test(t)) return false;
   if (t.endsWith(':')) return true;
-  if (extractClient(t)) return true; // есть имя особого клиента
-  // Если строка без цифр и без товара, но с запятой - скорее всего клиент + адрес: "Мубарак, киев", "Ихсанет, Политех"
+  if (extractClient(t)) return true;
   if (t.includes(',')) return true;
   return false;
 }
@@ -96,13 +154,11 @@ bot.on('text', (ctx) => {
   const userId = ctx.from.id;
   const text = ctx.message.text.trim();
   const low = text.toLowerCase();
-
   if (low === 'наличка') { userMode[userId] = 'nalichka'; userClient[userId] = null; return ctx.reply('✅ Режим: НАЛИЧКА\nКидай заявки по одной.'); }
   if (low === 'безнал') { userMode[userId] = 'beznal'; userClient[userId] = null; return ctx.reply('✅ Режим: БЕЗНАЛ\nКидай заявки по одной.'); }
   if (low === 'долг') { userMode[userId] = 'dolg'; userClient[userId] = null; return ctx.reply('✅ Режим: ДОЛГ\nКидай заявки по одной.'); }
   if (low === 'сверка' || low === '/sverka') return ctx.replyWithMarkdown(sverkaText());
   if (low === 'сброс' || low === '/sbros') { day = { nalichka: [], beznal: [], dolg: [] }; userMode = {}; userClient = {}; return ctx.reply('День обнулен ✅'); }
-
   if (low.startsWith('сдал')) {
     const m = text.match(/(\d+)/);
     if (!m) return ctx.reply('Напиши: Сдал 12000');
@@ -113,10 +169,8 @@ bot.on('text', (ctx) => {
     if (razn < 0) return ctx.reply(`❌ Не хватает: ${Math.abs(razn)} сом\nСдал: ${sdal}\nНужно: ${nuzhno}`);
     return ctx.reply(`⚠️ Лишнее: +${razn} сом\nСдал: ${sdal}\nНужно: ${nuzhno}`);
   }
-
   const mode = userMode[userId];
   if (!mode) return ctx.reply('Сначала напиши: наличка / безнал / долг');
-
   if (text.includes('\n')) {
     const lines = text.split('\n').map(s => s.trim()).filter(Boolean);
     let startIdx = 0;
@@ -138,13 +192,11 @@ bot.on('text', (ctx) => {
     }
     return ctx.reply(msgs.join('\n') + `\n\nСумма этой заявки: ${orderTotal} сом\nИтого ${mode}: ${totalOf(day[mode])} сом`);
   }
-
   if (isClientHeader(text)) {
     const c = text.replace(':', '').trim();
     userClient[userId] = c;
     return ctx.reply(`📍 Клиент: ${c}\nКидай теперь его товары по одному.`);
   }
-
   const r = addOne(text, mode, userClient[userId]);
   if (r.error) return ctx.reply(`⚠️ ${r.error}`);
   const names = { nalichka: 'Наличка', beznal: 'Безнал', dolg: 'Долг' };
