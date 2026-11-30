@@ -68,20 +68,15 @@ function extractClientFuzzy(text) {
   return null;
 }
 
-// НОВОЕ: телефон, время, заметки - не товар, пропускаем
 function isIgnoreLine(line) {
   const t = line.trim();
   const low = t.toLowerCase();
-  // Телефон: +996 502 687 060, 0550 123456, 996502687060
   if (/^\+?[\d\s\-()]{9,}$/.test(t)) return true;
   if (/^\+?996/.test(t.replace(/[\s\-()]/g,''))) return true;
   if (/тел|телефон|номер/.test(low)) return true;
-  // Время: К 14:00, к 14:00, до 15:00, к 14, в 14:00
   if (/^\s*(к|до|в|на)\s*\d{1,2}[:.]\d{2}/.test(low)) return true;
-  if (/^\s*к\s*\d{1,2}\s*$/ .test(low)) return true;
-  // Только эмодзи / знаки: ‼️‼️, !!!, 👍
+  if (/^\s*к\s*\d{1,2}\s*$/.test(low)) return true;
   if (/^[^а-яa-z0-9]+$/i.test(t)) return true;
-  // Слова-заметки без кг и без ягоды: "срочно", "пожалуйста", "доставка"
   if (/срочно|пожалуйста|доставка|курьер|позвонить|позвоните/.test(low) && !low.includes('кг') && !low.includes('kg')) return true;
   return false;
 }
@@ -138,8 +133,13 @@ function sverkaText() {
 }
 
 function addOne(line, type, client) {
-  const m = line.match(/(\d+[.,]?\d*)\s*(кг|kg)?/i);
-  if (!m) return { error: 'нет количества' };
+  // ИСПРАВЛЕНО: берем ПОСЛЕДНЕЕ число как количество
+  // "Аграбах, Токтогула 112/1-15кг" = 15кг, а не 112кг
+  // "Аграбах, Токтогула 112/1 - 15" = 15кг, а не 112кг
+  const all = [...line.matchAll(/(\d+[.,]?\d*)\s*(кг|kg)?/gi)];
+  if (!all.length) return { error: 'нет количества' };
+  let withKg = all.filter(x => x[2]);
+  let m = withKg.length ? withKg[withKg.length-1] : all[all.length-1];
   const qty = parseFloat(m[1].replace(',', '.'));
   const found = findPrice(line, client);
   const total = Math.round(qty * found.price);
