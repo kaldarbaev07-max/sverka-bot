@@ -16,18 +16,12 @@ const PRICES = {
   'кубик': 30, 'лед': 30, 'лёд': 30,
 };
 
-// ===== ОСОБЫЕ ПРАЙСЫ - ВСЕ, ЧТО ТЫ ПРИСЫЛАЛ =====
 const CLIENT_PRICES = {
-  // Вкус Востока
   'вкус востока': { 'клубника': 250, 'малина': 350, 'черная смородина': 650, 'смородина': 650, 'красная смородина': 300, 'смородина красная': 300, 'облепиха': 350, 'ежевика': 330, 'вишня': 520, 'голубика': 590, 'клюква': 620, 'маракуйя': 780, 'маракуя': 780, 'манго': 600 },
-  // Иксиан - тот же прайс
   'иксиан': { 'клубника': 250, 'малина': 350, 'черная смородина': 650, 'смородина': 650, 'красная смородина': 300, 'смородина красная': 300, 'облепиха': 350, 'ежевика': 330, 'вишня': 520, 'голубика': 590, 'клюква': 620, 'маракуйя': 780, 'маракуя': 780, 'манго': 600 },
-  // Макаронная
   'макаронная': { 'клубника': 250, 'малина': 350, 'черная смородина': 640, 'смородина': 640, 'ананас': 500, 'облепиха': 340, 'клюква': 580 },
-  // Ван Бакс
   'ван бакс': { 'клубника': 250, 'малина': 350, 'облепиха': 350, 'мед': 320 },
   'ванбакс': { 'клубника': 250, 'малина': 350, 'облепиха': 350, 'мед': 320 },
-  // Мубарак
   'мубарак': { 'клубника': 220, 'малина': 340, 'черная смородина': 640, 'смородина': 640, 'облепиха': 340, 'манго': 600, 'маракуйя': 780, 'маракуя': 780 },
 };
 
@@ -36,7 +30,6 @@ let day = { nalichka: [], beznal: [], dolg: [] };
 let userMode = {};
 let userClient = {};
 
-// Найти особого клиента в любой строке: "Вкус Востока, Гоголя:" -> "вкус востока"
 function extractClient(text) {
   if (!text) return null;
   const low = text.toLowerCase();
@@ -47,7 +40,6 @@ function extractClient(text) {
 function findPrice(line, forcedClient) {
   let low = line.toLowerCase();
   let isBakh = low.includes('бах');
-
   if (isBakh) {
     let clean = low.replace(/бах/g, '').trim();
     const keysPure = Object.keys(PRICES).filter(k => k.startsWith('пюре')).sort((a,b) => b.length - a.length);
@@ -56,17 +48,13 @@ function findPrice(line, forcedClient) {
       if (clean.includes(prod)) return { name: `${k} (бах)`, price: PRICES[k] };
     }
   }
-
-  // Клиент: сначала из самой строки, потом из шапки
   let clientName = extractClient(line) || extractClient(forcedClient);
-
   if (clientName) {
     const cp = CLIENT_PRICES[clientName];
     const keys = Object.keys(cp).sort((a,b) => b.length - a.length);
     for (const k of keys) if (low.includes(k)) return { name: `${clientName} - ${k}`, price: cp[k] };
     return { name: `${clientName} - лёд (кубик)`, price: ICE_PRICE };
   }
-
   const keys = Object.keys(PRICES).sort((a,b) => b.length - a.length);
   for (const k of keys) if (low.includes(k)) return { name: k, price: PRICES[k] };
   return { name: 'лёд (кубик)', price: ICE_PRICE };
@@ -89,8 +77,15 @@ function addOne(line, type, client) {
   return { ok: true, qty, name: found.name, price: found.price, total, typeTotal: totalOf(day[type]) };
 }
 
+// ИСПРАВЛЕНО: шапка - это строка без цифр, с двоеточием ИЛИ с именем особого клиента, ИЛИ просто "Мубарак, киев"
 function isClientHeader(line) {
-  return line.trim().endsWith(':') && !/\d/.test(line);
+  const t = line.trim();
+  if (/\d/.test(t)) return false; // есть цифра - это товар
+  if (t.endsWith(':')) return true;
+  if (extractClient(t)) return true; // есть имя особого клиента
+  // Если строка без цифр и без товара, но с запятой - скорее всего клиент + адрес: "Мубарак, киев", "Ихсанет, Политех"
+  if (t.includes(',')) return true;
+  return false;
 }
 
 bot.start((ctx) => ctx.reply('Привет! Бот сверки.\n\nНапиши: наличка\nПотом кидай заявки.\n\n/sverka - итог\n/sbros - обнулить'));
