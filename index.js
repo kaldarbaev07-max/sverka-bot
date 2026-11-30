@@ -1,5 +1,31 @@
-const { Telegraf } = require('telegraf');
+const { Telegraf, Markup } = require('telegraf');
 const bot = new Telegraf(process.env.BOT_TOKEN);
+
+// ===== КНОПКИ ВНИЗУ ЭКРАНА =====
+const mainKeyboard = Markup.keyboard([
+  ['💵 Наличка', '💳 Безнал', '➖ Долг'],
+  ['🧾 Сверка', '🍓 Ягоды', '📋 Товары'],
+  ['🏪 Клиенты', '🗑 Сброс', '🍓 Сброс ягод'],
+]).resize();
+
+// ===== МЕНЮ КОМАНД СЛЕВА ОТ ПОЛЯ ВВОДА (кнопка /) =====
+bot.telegram.setMyCommands([
+  { command: 'start', description: 'Показать кнопки' },
+  { command: 'sverka', description: '🧾 Сверка за день - деньги' },
+  { command: 'yagody', description: '🍓 Сколько каждой ягоды продано' },
+  { command: 'tovary', description: '📋 Все товары и цены' },
+  { command: 'clients', description: '🏪 Все заведения с особым прайсом' },
+  { command: 'add', description: '➕ Добавить товар: /add Киви 450' },
+  { command: 'add_zavedenie', description: '🏪 Новое заведение: /add_zavedenie Васаби' },
+  { command: 'add_client', description: '💰 Цена для заведения: /add_client Васаби клубника 250' },
+  { command: 'copy_client', description: '📋 Скопировать прайс: /copy_client Мубарак Тидей' },
+  { command: 'add_ice25', description: '🧊 Лёд по 25: /add_ice25 Васаби' },
+  { command: 'del', description: '❌ Удалить товар: /del Киви' },
+  { command: 'del_client', description: '❌ Удалить заведение: /del_client Васаби' },
+  { command: 'sbros', description: '🗑 Сбросить только деньги' },
+  { command: 'sbros_yagody', description: '🍓 Сбросить только ягоды' },
+  { command: 'sbros_all', description: '🗑 Сбросить всё' },
+]);
 
 const PRICES = {
   'клубника': 270, 'клубники': 270, 'клубнику': 270,
@@ -18,6 +44,7 @@ const PRICES = {
   'пюре клубника': 480, 'пюре клубники': 480, 'пюре облепиха': 510, 'пюре облепихи': 510, 'пюре черника': 830, 'пюре черники': 830,
   'пюре смородина': 730, 'пюре смородины': 730, 'пюре яблоко': 480, 'пюре яблока': 480,
   'кубик': 30, 'лед': 30, 'лёд': 30, 'льда': 30,
+  'краш': 40, 'краша': 40,
 };
 
 const CLIENT_PRICES = {
@@ -29,7 +56,7 @@ const CLIENT_PRICES = {
   'мубарак': { 'клубника': 220, 'клубники': 220, 'малина': 340, 'малины': 340, 'черная смородина': 640, 'смородина': 640, 'смородины': 640, 'облепиха': 340, 'облепихи': 340, 'манго': 600, 'маракуйя': 780, 'маракуя': 780, 'маракуйи': 780, 'маракуй': 780 },
 };
 
-const ICE_25_KEYWORDS = [
+let ICE_25_KEYWORDS = [
   'мубарак', 'маарек', 'марек',
   'васаби',
   'макарон', 'макароная',
@@ -46,7 +73,8 @@ const ICE_25_KEYWORDS = [
   'тидей',
 ];
 
-// ===== УМНЫЙ ПОИСК С ОПЕЧАТКАМИ - ДЛЯ ВСЕХ СЛОВ =====
+const CRASH_PRICE = 40;
+
 function cleanWord(s) {
   return (s || '').toLowerCase().replace(/[^а-яa-zё]/g, '').replace(/ё/g, 'е');
 }
@@ -58,7 +86,6 @@ function levenshtein(a, b) {
   for (let j = 0; j <= n; j++) dp[0][j] = j;
   for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
     const cost = a[i-1] === b[j-1] ? 0 : 1;
-    // перестановка соседних букв - как 1 ошибка: "клубнмка" = "клубника"
     let transp = 99;
     if (i > 1 && j > 1 && a[i-1] === b[j-2] && a[i-2] === b[j-1]) transp = dp[i-2][j-2] + 1;
     dp[i][j] = Math.min(dp[i-1][j]+1, dp[i][j-1]+1, dp[i-1][j-1]+cost, transp);
@@ -66,25 +93,20 @@ function levenshtein(a, b) {
   return dp[m][n];
 }
 function allowedErrors(len) {
-  if (len <= 3) return 1;
-  if (len <= 5) return 2;
-  if (len <= 8) return 3;
-  return 4;
+  if (len <= 3) return 0;
+  if (len <= 5) return 1;
+  if (len <= 8) return 2;
+  return 3;
 }
 function isFuzzyMatch(word, candidate) {
   const w = cleanWord(word), c = cleanWord(candidate);
   if (!w || !c) return false;
   if (w === c) return true;
-  if (w.includes(c) || c.includes(w)) {
-    // "клубни" внутри "клубника" - ок, если разница небольшая
-    if (Math.abs(w.length - c.length) <= 2) return true;
-  }
-  // "макароная" vs "макаронная" - 1 ошибка
-  // "клудника" vs "клубника" - 1 ошибка
+  if (Math.abs(w.length - c.length) > 2) return false;
+  if (c.length <= 5 && w[0] !== c[0]) return false;
   const d = levenshtein(w, c);
   const allow = allowedErrors(Math.max(w.length, c.length));
   if (d <= allow) return true;
-  // первая и последняя буква совпадают + длина похожа - тоже считаем опечаткой
   if (w[0] === c[0] && w[w.length-1] === c[c.length-1] && Math.abs(w.length - c.length) <= 1 && d <= allow + 1) return true;
   return false;
 }
@@ -93,30 +115,34 @@ function fuzzyFind(word, candidates) {
   if (!w || w.length < 3) return null;
   let best = null, bestDist = 99;
   for (const c of candidates) {
-    const cc = cleanWord(c);
     if (!isFuzzyMatch(w, c)) continue;
-    const d = levenshtein(w, cc);
+    const d = levenshtein(w, cleanWord(c));
     if (d < bestDist) { best = c; bestDist = d; }
   }
   return best;
 }
-// Проверка: есть ли в тексте клиент / ключевое слово с опечаткой?
 function fuzzyContains(text, keyword) {
   const low = (text || '').toLowerCase();
   if (low.includes(keyword.toLowerCase())) return true;
   const kwWords = keyword.toLowerCase().split(/\s+/);
   const txtWords = low.split(/[\s,\-:\/]+/).filter(Boolean);
-  // если ключевое слово из 1 слова - ищем похожее слово в тексте
   if (kwWords.length === 1) {
     for (const tw of txtWords) if (isFuzzyMatch(tw, kwWords[0])) return true;
     return false;
   }
-  // если из 2+ слов - надо чтобы все слова нашлись (с опечатками)
   let matched = 0;
   for (const kw of kwWords) {
     for (const tw of txtWords) if (isFuzzyMatch(tw, kw)) { matched++; break; }
   }
   return matched === kwWords.length;
+}
+function isIceWord(text) {
+  const low = (text || '').toLowerCase();
+  return low.includes('лёд') || low.includes('лед') || low.includes('льда') || low.includes('кубик') || low.includes('гурме') || low.includes('гурмэ');
+}
+function isCrashWord(text) {
+  const low = (text || '').toLowerCase();
+  return low.includes('краш') || low.includes('crash');
 }
 
 function getIcePrice(line, forcedClient) {
@@ -152,10 +178,39 @@ let userClient = {};
 
 function extractClient(text) { return extractClientFuzzy(text); }
 
+function tovaryText() {
+  const seen = new Set();
+  let lines = [];
+  for (const [k, v] of Object.entries(PRICES)) {
+    const base = k.toLowerCase();
+    if (seen.has(base)) continue;
+    seen.add(base);
+    if (['кубик','лед','лёд','льда','краш','краша'].includes(base)) continue;
+    lines.push(`${k} - ${v} сом`);
+  }
+  lines.push(`Лёд (кубик / гурме) - 30 сом, для списка 25 - 25 сом`);
+  lines.push(`Краш - 40 сом для всех`);
+  return `📋 *ТОВАРЫ И ЦЕНЫ*\n\n${lines.join('\n')}\n\nДобавить: /add Киви 450\nДля клиента: /add_client Мубарак киви 400\nУдалить: /del Киви`;
+}
+
+function clientsText() {
+  let out = `🏪 *КЛИЕНТЫ С ОСОБЫМ ПРАЙСОМ*\n\n`;
+  for (const [client, prices] of Object.entries(CLIENT_PRICES)) {
+    const ice = getIcePrice('', client) === 25 ? '🧊 лёд 25' : '🧊 лёд 30';
+    const items = Object.entries(prices).map(([k,v]) => `${k} ${v}`).join(', ');
+    out += `*${client}* (${ice})\n${items}\n\n`;
+  }
+  out += `Лёд по 25 также у: ${ICE_25_KEYWORDS.join(', ')}\n\nДобавить заведение: /add_zavedenie Васаби\nДобавить цену: /add_client Васаби клубника 250\nЛёд 25: /add_ice25 Васаби`;
+  return out;
+}
+
 function findPrice(line, forcedClient) {
   let low = line.toLowerCase();
   let icePrice = getIcePrice(line, forcedClient);
-  let isBakh = fuzzyContains(low, 'бах') || low.includes('бах');
+  if (isCrashWord(low)) {
+    return { name: 'краш', price: CRASH_PRICE };
+  }
+  let isBakh = low.includes('бах');
   if (isBakh) {
     let clean = low.replace(/бах/g, '').trim();
     const keysPure = Object.keys(PRICES).filter(k => k.startsWith('пюре')).sort((a,b) => b.length - a.length);
@@ -181,19 +236,18 @@ function findPrice(line, forcedClient) {
     }
     return { name: `${clientName} - лёд (кубик)`, price: icePrice };
   }
-  // Лёд / гурме - с учетом опечаток: "гурме", "гурмэ", "лед", "лёд", "кубик"
-  if (fuzzyContains(low, 'лёд') || fuzzyContains(low, 'лед') || fuzzyContains(low, 'кубик') || fuzzyContains(low, 'гурме') || fuzzyContains(low, 'гурмэ') || fuzzyContains(low, 'льда')) {
-    return { name: 'лёд (кубик)', price: icePrice };
-  }
   const keys = Object.keys(PRICES).sort((a,b) => b.length - a.length);
   for (const k of keys) {
-    if (k === 'кубик' || k === 'лед' || k === 'лёд' || k === 'льда') continue;
+    if (k === 'кубик' || k === 'лед' || k === 'лёд' || k === 'льда' || k === 'краш' || k === 'краша') continue;
     if (fuzzyContains(low, k)) return { name: k, price: PRICES[k] };
   }
   const words = low.split(/[\s-]+/);
   for (const w of words) {
     const f = fuzzyFind(w, Object.keys(PRICES));
-    if (f) return { name: `${f} (исправлено)`, price: PRICES[f] };
+    if (f && f !== 'кубик' && f !== 'лед' && f !== 'лёд' && f !== 'льда' && f !== 'краш') return { name: `${f} (исправлено)`, price: PRICES[f] };
+  }
+  if (isIceWord(low)) {
+    return { name: 'лёд (кубик)', price: icePrice };
   }
   return { name: 'лёд (кубик)', price: icePrice };
 }
@@ -222,6 +276,7 @@ function normalizeName(name) {
     'черники': 'черника', 'брусники': 'брусника', 'ананаса': 'ананас',
     'маракуйи': 'маракуйя', 'маракуя': 'маракуйя', 'маракуй': 'маракуйя', 'маракуйю': 'маракуйя',
     'меда': 'мед', 'мёд': 'мед', 'льда': 'лёд', 'лед': 'лёд',
+    'краша': 'краш',
     'пюре малины': 'пюре малина', 'пюре вишни': 'пюре вишня', 'пюре банана': 'пюре банан',
     'пюре клубники': 'пюре клубника', 'пюре облепихи': 'пюре облепиха', 'пюре черники': 'пюре черника',
     'пюре смородины': 'пюре смородина', 'пюре яблока': 'пюре яблоко', 'пюре ананаса': 'пюре ананас', 'пюре маракуйи': 'пюре маракуя', 'пюре маракуй': 'пюре маракуя',
@@ -272,38 +327,116 @@ function isClientHeader(line) {
   return false;
 }
 
-bot.start((ctx) => ctx.reply('Привет! Бот сверки.\n\nНапиши: наличка\nПотом кидай заявки.\n\n/sverka - итог по деньгам\n/yagody - итог по ягодам\n/sbros - сбросить только деньги\n/sbros_yagody - сбросить только ягоды\n/sbros_all - сбросить всё'));
-bot.command('sverka', (ctx) => ctx.replyWithMarkdown(sverkaText()));
-bot.command('yagody', (ctx) => ctx.replyWithMarkdown(yagodyText()));
-bot.command('prodazhi', (ctx) => ctx.replyWithMarkdown(yagodyText()));
-bot.command('sbros', (ctx) => { day = { nalichka: [], beznal: [], dolg: [] }; userMode = {}; userClient = {}; ctx.reply('Деньги обнулены ✅\nЯгоды НЕ тронуты - они считаются отдельно.\nЧтобы обнулить ягоды: /sbros_yagody'); });
-bot.command('sbros_yagody', (ctx) => { berries = []; ctx.reply('Ягоды обнулены ✅\nДеньги НЕ тронуты.\nЧтобы обнулить деньги: /sbros'); });
-bot.command('sbros_all', (ctx) => { day = { nalichka: [], beznal: [], dolg: [] }; berries = []; userMode = {}; userClient = {}; ctx.reply('Всё обнулено ✅ Деньги + ягоды.'); });
+bot.start((ctx) => ctx.reply('Привет! Бот сверки.\n\nЖми кнопки внизу 👇\n\n💵 Наличка - потом кидай заявки.\n🧾 Сверка - итог по деньгам\n🍓 Ягоды - сколько каждой ягоды', mainKeyboard));
+bot.command('sverka', (ctx) => ctx.replyWithMarkdown(sverkaText(), mainKeyboard));
+bot.command('yagody', (ctx) => ctx.replyWithMarkdown(yagodyText(), mainKeyboard));
+bot.command('prodazhi', (ctx) => ctx.replyWithMarkdown(yagodyText(), mainKeyboard));
+bot.command('tovary', (ctx) => ctx.replyWithMarkdown(tovaryText(), mainKeyboard));
+bot.command('clients', (ctx) => ctx.replyWithMarkdown(clientsText(), mainKeyboard));
+bot.command('sbros', (ctx) => { day = { nalichka: [], beznal: [], dolg: [] }; userMode = {}; userClient = {}; ctx.reply('Деньги обнулены ✅\nЯгоды НЕ тронуты - они считаются отдельно.\nЧтобы обнулить ягоды: нажми 🍓 Сброс ягод', mainKeyboard); });
+bot.command('sbros_yagody', (ctx) => { berries = []; ctx.reply('Ягоды обнулены ✅\nДеньги НЕ тронуты.', mainKeyboard); });
+bot.command('sbros_all', (ctx) => { day = { nalichka: [], beznal: [], dolg: [] }; berries = []; userMode = {}; userClient = {}; ctx.reply('Всё обнулено ✅ Деньги + ягоды.', mainKeyboard); });
+
+bot.command('add', (ctx) => {
+  const args = ctx.message.text.replace(/^\/add\s*/i, '').trim().split(/\s+/);
+  const price = parseFloat(args.pop());
+  const name = args.join(' ').toLowerCase().trim();
+  if (!name || isNaN(price)) return ctx.reply('Пиши так: /add Киви 450', mainKeyboard);
+  PRICES[name] = price;
+  ctx.reply(`✅ Добавлено: ${name} - ${price} сом\nТеперь можно кидать: ${name} - 2кг`, mainKeyboard);
+});
+bot.command('add_zavedenie', (ctx) => {
+  const name = ctx.message.text.replace(/^\/add_zavedenie\s*/i, '').trim().toLowerCase();
+  if (!name) return ctx.reply('Пиши так: /add_zavedenie Васаби', mainKeyboard);
+  if (CLIENT_PRICES[name]) return ctx.reply(`Заведение ${name} уже есть. Добавь ему цены: /add_client ${name} клубника 250`, mainKeyboard);
+  CLIENT_PRICES[name] = {};
+  ctx.reply(`✅ Заведение создано: ${name}\nТеперь добавь ему цены:\n/add_client ${name} клубника 250\n/add_client ${name} малина 350\nЕсли лёд по 25: /add_ice25 ${name}`, mainKeyboard);
+});
+bot.command('copy_client', (ctx) => {
+  const rest = ctx.message.text.replace(/^\/copy_client\s*/i, '').trim();
+  const parts = rest.split(/\s+/);
+  if (parts.length < 2) return ctx.reply('Пиши так: /copy_client Мубарак НовоеЗаведение', mainKeyboard);
+  const from = parts[0].toLowerCase();
+  const to = parts.slice(1).join(' ').toLowerCase();
+  const fromKey = Object.keys(CLIENT_PRICES).find(c => c === from) || extractClientFuzzy(from);
+  if (!fromKey) return ctx.reply(`Не нашел заведение: ${from}`, mainKeyboard);
+  CLIENT_PRICES[to] = { ...CLIENT_PRICES[fromKey] };
+  ctx.reply(`✅ Скопировано: прайс ${fromKey} -> ${to}\nТеперь можешь менять цены: /add_client ${to} клубника 240`, mainKeyboard);
+});
+bot.command('add_client', (ctx) => {
+  const rest = ctx.message.text.replace(/^\/add_client\s*/i, '').trim();
+  const m = rest.match(/^(.+?)\s+(.+?)\s+(\d+)\s*$/);
+  if (!m) return ctx.reply('Пиши так: /add_client Мубарак киви 400', mainKeyboard);
+  const clientRaw = m[1].toLowerCase().trim();
+  const prodRaw = m[2].toLowerCase().trim();
+  const price = parseFloat(m[3]);
+  let clientKey = Object.keys(CLIENT_PRICES).find(c => c === clientRaw) || extractClientFuzzy(clientRaw) || clientRaw;
+  if (!CLIENT_PRICES[clientKey]) {
+    CLIENT_PRICES[clientKey] = {};
+  }
+  CLIENT_PRICES[clientKey][prodRaw] = price;
+  ctx.reply(`✅ Для клиента ${clientKey}: ${prodRaw} - ${price} сом`, mainKeyboard);
+});
+bot.command('add_ice25', (ctx) => {
+  const name = ctx.message.text.replace(/^\/add_ice25\s*/i, '').trim().toLowerCase();
+  if (!name) return ctx.reply('Пиши так: /add_ice25 Васаби', mainKeyboard);
+  if (!ICE_25_KEYWORDS.includes(name)) ICE_25_KEYWORDS.push(name);
+  ctx.reply(`✅ ${name} - теперь лёд по 25 сом\nКраш всё равно по 40 для всех.`, mainKeyboard);
+});
+bot.command('del_ice25', (ctx) => {
+  const name = ctx.message.text.replace(/^\/del_ice25\s*/i, '').trim().toLowerCase();
+  ICE_25_KEYWORDS = ICE_25_KEYWORDS.filter(k => k !== name);
+  ctx.reply(`✅ ${name} - теперь лёд по 30 сом`, mainKeyboard);
+});
+bot.command('del', (ctx) => {
+  const name = ctx.message.text.replace(/^\/del\s*/i, '').trim().toLowerCase();
+  if (!name) return ctx.reply('Пиши так: /del Киви', mainKeyboard);
+  if (PRICES[name]) { delete PRICES[name]; return ctx.reply(`✅ Удалено: ${name}`, mainKeyboard); }
+  return ctx.reply(`Не нашел товар: ${name}`, mainKeyboard);
+});
+bot.command('del_client', (ctx) => {
+  const name = ctx.message.text.replace(/^\/del_client\s*/i, '').trim().toLowerCase();
+  if (!name) return ctx.reply('Пиши так: /del_client Васаби', mainKeyboard);
+  if (CLIENT_PRICES[name]) { delete CLIENT_PRICES[name]; return ctx.reply(`✅ Заведение удалено: ${name}`, mainKeyboard); }
+  return ctx.reply(`Не нашел заведение: ${name}`, mainKeyboard);
+});
 
 bot.on('text', (ctx) => {
   const userId = ctx.from.id;
   const text = ctx.message.text.trim();
   const low = text.toLowerCase();
-  if (low === 'наличка') { userMode[userId] = 'nalichka'; userClient[userId] = null; return ctx.reply('✅ Режим: НАЛИЧКА\nКидай заявки по одной.'); }
-  if (low === 'безнал') { userMode[userId] = 'beznal'; userClient[userId] = null; return ctx.reply('✅ Режим: БЕЗНАЛ\nКидай заявки по одной.'); }
-  if (low === 'долг') { userMode[userId] = 'dolg'; userClient[userId] = null; return ctx.reply('✅ Режим: ДОЛГ\nКидай заявки по одной.'); }
-  if (low === 'сверка' || low === '/sverka') return ctx.replyWithMarkdown(sverkaText());
-  if (low === 'ягоды' || low === 'по ягодам' || low === 'продажи' || low === '/yagody' || low === '/prodazhi') return ctx.replyWithMarkdown(yagodyText());
-  if (low === 'сброс' || low === '/sbros') { day = { nalichka: [], beznal: [], dolg: [] }; userMode = {}; userClient = {}; return ctx.reply('Деньги обнулены ✅ Ягоды не тронуты.'); }
-  if (low === 'сброс ягоды' || low === 'сброс ягод' || low === '/sbros_yagody') { berries = []; return ctx.reply('Ягоды обнулены ✅ Деньги не тронуты.'); }
-  if (low === 'сброс все' || low === '/sbros_all') { day = { nalichka: [], beznal: [], dolg: [] }; berries = []; userMode = {}; userClient = {}; return ctx.reply('Всё обнулено ✅'); }
+  // КНОПКИ
+  if (low === '💵 наличка' || low === 'наличка') { userMode[userId] = 'nalichka'; userClient[userId] = null; return ctx.reply('✅ Режим: НАЛИЧКА\nКидай заявки по одной.', mainKeyboard); }
+  if (low === '💳 безнал' || low === 'безнал') { userMode[userId] = 'beznal'; userClient[userId] = null; return ctx.reply('✅ Режим: БЕЗНАЛ\nКидай заявки по одной.', mainKeyboard); }
+  if (low === '➖ долг' || low === 'долг') { userMode[userId] = 'dolg'; userClient[userId] = null; return ctx.reply('✅ Режим: ДОЛГ\nКидай заявки по одной.', mainKeyboard); }
+  if (low === '🧾 сверка' || low === 'сверка' || low === '/sverka') return ctx.replyWithMarkdown(sverkaText(), mainKeyboard);
+  if (low === '🍓 ягоды' || low === 'ягоды' || low === 'по ягодам' || low === 'продажи' || low === '/yagody' || low === '/prodazhi') return ctx.replyWithMarkdown(yagodyText(), mainKeyboard);
+  if (low === '📋 товары' || low === 'товары' || low === '/tovary') return ctx.replyWithMarkdown(tovaryText(), mainKeyboard);
+  if (low === '🏪 клиенты' || low === 'клиенты' || low === 'заведения' || low === '/clients') return ctx.replyWithMarkdown(clientsText(), mainKeyboard);
+  if (low === '🗑 сброс' || low === 'сброс' || low === '/sbros') { day = { nalichka: [], beznal: [], dolg: [] }; userMode = {}; userClient = {}; return ctx.reply('Деньги обнулены ✅ Ягоды не тронуты.', mainKeyboard); }
+  if (low === '🍓 сброс ягод' || low === 'сброс ягоды' || low === 'сброс ягод' || low === '/sbros_yagody') { berries = []; return ctx.reply('Ягоды обнулены ✅ Деньги не тронуты.', mainKeyboard); }
+  if (low === 'сброс все' || low === '/sbros_all') { day = { nalichka: [], beznal: [], dolg: [] }; berries = []; userMode = {}; userClient = {}; return ctx.reply('Всё обнулено ✅', mainKeyboard); }
+  if (low.startsWith('добавить ') || low.startsWith('добавь ')) {
+    const rest = text.replace(/^добавить\s+/i, '').replace(/^добавь\s+/i, '').trim();
+    const parts = rest.split(/\s+/);
+    const price = parseFloat(parts.pop());
+    const name = parts.join(' ').toLowerCase().trim();
+    if (!name || isNaN(price)) return ctx.reply('Пиши так: добавить Киви 450', mainKeyboard);
+    PRICES[name] = price;
+    return ctx.reply(`✅ Добавлено: ${name} - ${price} сом`, mainKeyboard);
+  }
   if (low.startsWith('сдал')) {
     const m = text.match(/(\d+)/);
-    if (!m) return ctx.reply('Напиши: Сдал 12000');
+    if (!m) return ctx.reply('Напиши: Сдал 12000', mainKeyboard);
     const sdal = parseInt(m[1]);
     const nuzhno = totalOf(day.nalichka);
     const razn = sdal - nuzhno;
-    if (razn === 0) return ctx.reply(`✅ Сошлось! Сдал ${sdal}, нужно ${nuzhno}.`);
-    if (razn < 0) return ctx.reply(`❌ Не хватает: ${Math.abs(razn)} сом\nСдал: ${sdal}\nНужно: ${nuzhno}`);
-    return ctx.reply(`⚠️ Лишнее: +${razn} сом\nСдал: ${sdal}\nНужно: ${nuzhno}`);
+    if (razn === 0) return ctx.reply(`✅ Сошлось! Сдал ${sdal}, нужно ${nuzhno}.`, mainKeyboard);
+    if (razn < 0) return ctx.reply(`❌ Не хватает: ${Math.abs(razn)} сом\nСдал: ${sdal}\nНужно: ${nuzhno}`, mainKeyboard);
+    return ctx.reply(`⚠️ Лишнее: +${razn} сом\nСдал: ${sdal}\nНужно: ${nuzhno}`, mainKeyboard);
   }
   const mode = userMode[userId];
-  if (!mode) return ctx.reply('Сначала напиши: наличка / безнал / долг');
+  if (!mode) return ctx.reply('Жми кнопку внизу 👇\n💵 Наличка / 💳 Безнал / ➖ Долг', mainKeyboard);
   if (text.includes('\n')) {
     const lines = text.split('\n').map(s => s.trim()).filter(Boolean);
     let startIdx = 0;
@@ -327,18 +460,18 @@ bot.on('text', (ctx) => {
     }
     let out = msgs.join('\n') + `\n\nСумма этой заявки: ${orderTotal} сом\nИтого ${mode}: ${totalOf(day[mode])} сом`;
     if (notes.length) out += `\n📝 Заметка (не считалось): ${notes.join(', ')}`;
-    return ctx.reply(out);
+    return ctx.reply(out, mainKeyboard);
   }
-  if (isIgnoreLine(text)) return ctx.reply(`📝 Понял, заметка: ${text}\nНе считал как товар.`);
+  if (isIgnoreLine(text)) return ctx.reply(`📝 Понял, заметка: ${text}\nНе считал как товар.`, mainKeyboard);
   if (isClientHeader(text)) {
     const c = text.replace(':', '').trim();
     userClient[userId] = c;
-    return ctx.reply(`📍 Клиент: ${c}\nКидай теперь его товары по одному.`);
+    return ctx.reply(`📍 Клиент: ${c}\nКидай теперь его товары по одному.`, mainKeyboard);
   }
   const r = addOne(text, mode, userClient[userId]);
-  if (r.error) return ctx.reply(`⚠️ ${r.error}`);
+  if (r.error) return ctx.reply(`⚠️ ${r.error}`, mainKeyboard);
   const names = { nalichka: 'Наличка', beznal: 'Безнал', dolg: 'Долг' };
-  ctx.reply(`✅ ${text} = ${r.total} сом (${r.qty}кг x ${r.price} - ${r.name})\nИтого ${names[mode]}: ${r.typeTotal} сом`);
+  ctx.reply(`✅ ${text} = ${r.total} сом (${r.qty}кг x ${r.price} - ${r.name})\nИтого ${names[mode]}: ${r.typeTotal} сом`, mainKeyboard);
 });
 
 bot.launch().then(() => console.log('Bot started!'));
