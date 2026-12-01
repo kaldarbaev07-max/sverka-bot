@@ -21,7 +21,6 @@ bot.telegram.setMyCommands([
   { command: 'sbros', description: 'Сбросить только деньги' }, { command: 'sbros_yagody', description: 'Сбросить только ягоды' }, { command: 'sbros_all', description: 'Сбросить всё' },
 ]).catch(() => {});
 
-// ===== ЦЕНЫ - сжато через P(), значения те же =====
 const PRICES = {};
 const P = (price, ...forms) => forms.forEach(f => PRICES[f] = price);
 P(270, 'клубника', 'клубники', 'клубнику');
@@ -56,7 +55,6 @@ const CLIENT_ALIASES = {
   'шашлычная': ['шашлычная', 'шашлычнаяя', 'шашлычна'], 'коко': ['коко', 'кокоо', 'коко джин', 'кокоджин'],
 };
 
-// ===== КЛИЕНТЫ - сжато через BASE =====
 const BASE250 = { 'клубника': 250, 'клубники': 250, 'малина': 350, 'малины': 350 };
 const SM650 = { 'черная смородина': 650, 'смородина': 650, 'смородины': 650, 'красная смородина': 300, 'смородина красная': 300 };
 const SM640 = { 'черная смородина': 640, 'смородина': 640, 'смородины': 640 };
@@ -72,13 +70,14 @@ const CLIENT_PRICES = {
   'мубарак': { 'клубника': 220, 'клубники': 220, 'малина': 340, 'малины': 340, ...SM640, ...OB340, 'манго': 600, ...MARA },
 };
 
-let ICE_25_KEYWORDS = ['мубарак', 'маарек', 'марек', 'васаби', 'макарон', 'макароная', 'куликов', 'борис', 'миксология', 'ванила', 'ваниль', 'искендер', 'американо', 'чокос', 'старый баку', 'шашлычная', 'коко', 'коко джин', 'тидей'];
+let ICE_25_KEYWORDS = ['мубарак', 'маарек', 'марек', 'васаби', 'макаронная', 'макарон', 'макароная', 'куликов', 'борис', 'миксология', 'ванила', 'ваниль', 'искендер', 'американо', 'чокос', 'старый баку', 'шашлычная', 'коко', 'коко джин', 'тидей'];
 ICE_25_KEYWORDS = ICE_25_KEYWORDS.filter(k => k !== 'шот бар' && k !== 'шотбар' && k !== 'шот-бар');
 delete CLIENT_PRICES['шот бар']; delete CLIENT_ALIASES['шот бар'];
 
 let debtors = {}, monthly = {}, excludeDebtors = ['мубарак'], monthlyClients = ['мубарак'];
 const CRASH_PRICE = 40;
 
+// ===== СТРОГО: Заведение, адрес - товар =====
 function clientPart(text) { if (!text) return ''; return (text || '').split(',')[0].trim(); }
 function cleanWord(s) { return (s || '').toLowerCase().replace(/[^а-яa-zё]/g, '').replace(/ё/g, 'е'); }
 function levenshtein(a, b) {
@@ -93,13 +92,19 @@ function levenshtein(a, b) {
   }
   return dp[m][n];
 }
-function allowedErrors(len) { if (len <= 4) return 0; if (len <= 8) return 1; if (len <= 12) return 2; return 3; }
+function allowedErrors(len) {
+  if (len <= 4) return 0;
+  if (len <= 6) return 1;
+  if (len <= 8) return 2;
+  if (len <= 12) return 3;
+  return 4;
+}
 function isFuzzyMatch(word, candidate) {
   const w = cleanWord(word), c = cleanWord(candidate);
   if (!w || !c) return false; if (w === c) return true;
   if (Math.max(w.length, c.length) <= 4) return false;
-  if (Math.abs(w.length - c.length) > 2) return false;
-  if (c.length <= 5 && w[0] !== c[0]) return false;
+  if (Math.abs(w.length - c.length) > 3) return false;
+  if (Math.max(w.length, c.length) <= 6 && w[0] !== c[0]) return false;
   const d = levenshtein(w, c); const allow = allowedErrors(Math.max(w.length, c.length));
   if (d <= allow) return true;
   if (w[0] === c[0] && w[w.length - 1] === c[c.length - 1] && Math.abs(w.length - c.length) <= 1 && d <= allow + 1) return true;
@@ -121,10 +126,38 @@ function fuzzyContains(text, keyword) {
 function isIceWord(text) { const low = (text || '').toLowerCase(); return low.includes('лёд') || low.includes('лед') || low.includes('льда') || low.includes('кубик') || low.includes('гурме') || low.includes('гурмэ'); }
 function isCrashWord(text) { const low = (text || '').toLowerCase(); return low.includes('краш') || low.includes('crash'); }
 function isShinWord(text) { const low = (text || '').toLowerCase(); const words = low.split(/[\s,\-:\/]+/).filter(Boolean); return words.includes('шин') || words.includes('шина') || words.includes('шину') || words.includes('шинлайн') || low.includes('шин лайн') || low.includes('мороженое шин'); }
+// ===== НОВОЕ: только для льда 25 - больше ошибок, чем для товаров =====
+function allowedErrorsIce(len) {
+  if (len <= 4) return 0; // баку, коко, бар - только точно
+  if (len <= 6) return 2; // васаби / васабби, борис / барисс
+  if (len <= 9) return 3; // макаронная / мокароннаа
+  return 4;
+}
+function isFuzzyMatchIce(word, candidate) {
+  const w = cleanWord(word), c = cleanWord(candidate);
+  if (!w || !c) return false; if (w === c) return true;
+  if (Math.max(w.length, c.length) <= 4) return false;
+  if (Math.abs(w.length - c.length) > 3) return false;
+  if (w[0] !== c[0]) return false; // первая буква обязательна, иначе Шот бар = Старый баку
+  const d = levenshtein(w, c);
+  if (d <= allowedErrorsIce(Math.max(w.length, c.length))) return true;
+  if (w[0] === c[0] && w[w.length - 1] === c[c.length - 1] && d <= allowedErrorsIce(Math.max(w.length, c.length)) + 1) return true;
+  return false;
+}
 function getIcePrice(line, forcedClient) {
   const fc = clientPart(forcedClient || '').toLowerCase().trim(); const lineClient = clientPart(line || '').toLowerCase().trim();
-  if (fc === 'шот бар' || fc === 'шотбар') return 30; if (lineClient === 'шот бар' || lineClient === 'шотбар') return 30;
-  for (const k of ICE_25_KEYWORDS) { if (fc === k || fc.includes(k + ' ') || fc.includes(' ' + k)) return 25; if (lineClient === k) return 25; }
+  if (fc === 'шот бар' || fc === 'шотбар' || fc === 'шот-бар') return 30;
+  if (lineClient === 'шот бар' || lineClient === 'шотбар') return 30;
+  for (const k of ICE_25_KEYWORDS) {
+    if (fc === k || fc.startsWith(k) || fc.includes(' ' + k)) return 25;
+    if (lineClient === k || lineClient.startsWith(k)) return 25;
+    const fcWords = fc.split(/[\s]+/);
+    for (const w of fcWords) if (isFuzzyMatchIce(w, k)) return 25;
+    const lcWords = lineClient.split(/[\s]+/);
+    for (const w of lcWords) if (isFuzzyMatchIce(w, k)) return 25;
+    if (k.includes(' ') && isFuzzyMatchIce(fc, k)) return 25;
+    if (k.includes(' ') && isFuzzyMatchIce(lineClient, k)) return 25;
+  }
   if (ICE_25_KEYWORDS.includes(fc)) return 25; return 30;
 }
 function extractClientFuzzy(text) {
