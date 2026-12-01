@@ -13,9 +13,10 @@ const PRICES = {
   'манго': 600, 'ананас': 500, 'ананаса': 500,
   'маракуйя': 790, 'маракуя': 780, 'маракуйи': 780, 'маракуй': 780, 'маракуйю': 780,
   'мед': 350, 'меда': 350, 'мёд': 350,
+  // ШИН - ВСЕ ВАРИАНТЫ = МОРОЖЕНОЕ ШИНЛАЙН ПО 300
   'шин лайн': 300, 'шинлайн': 300, 'шин': 300, 'шина': 300, 'шину': 300,
   'мороженое шин': 300, 'мороженое шинлайн': 300, 'мороженое шин лайн': 300,
-  'шинлайн мороженое': 300, 'шин лайн мороженое': 300, 'мороженое': 300,
+  'шинлайн мороженое': 300, 'шин лайн мороженое': 300, 'мороженое': 300, 'мороженое шин лайн': 300,
   'умут': 280,
   'пюре манго': 580, 'пюре маракуя': 780, 'пюре маракуйи': 780, 'пюре маракуй': 780, 'пюре ананас': 630, 'пюре ананаса': 630,
   'пюре малина': 640, 'пюре малины': 640, 'пюре вишня': 540, 'пюре вишни': 540, 'пюре банан': 570, 'пюре банана': 570,
@@ -182,10 +183,16 @@ function findPrice(line, forcedClient) {
   let low = line.toLowerCase();
   let icePrice = getIcePrice(line, forcedClient);
 
-  // ===== ШИН / МОРОЖЕНОЕ - САМАЯ ПЕРВАЯ ПРОВЕРКА, ПРОСТАЯ, БЕЗ FUZZY =====
-  // Если в строке есть хоть намек на "морож" или "шин" - это сразу шинлайн 300
-  if (low.includes('морож') || low.includes('moro') || low.includes('шин') || low.includes('shin')) {
+  // ===== ШИН - ПРОВЕРЯЕМ ПЕРВЫМ, ДО ЛЬДА И ДО КЛИЕНТОВ =====
+  if (fuzzyContains(low, 'мороженое шин лайн') || fuzzyContains(low, 'мороженое шинлайн') || fuzzyContains(low, 'мороженое шин') || fuzzyContains(low, 'шин лайн') || fuzzyContains(low, 'шинлайн')) {
     return { name: 'шин лайн', price: 300 };
+  }
+  // Просто "шин" или "мороженое" отдельно - тоже шинлайн
+  const words = low.split(/[\s,\-:\/]+/).filter(Boolean);
+  for (const w of words) {
+    if (isFuzzyMatch(w, 'шин') || isFuzzyMatch(w, 'шинлайн') || isFuzzyMatch(w, 'мороженое')) {
+      return { name: 'шин лайн', price: 300 };
+    }
   }
 
   let isBakh = fuzzyContains(low, 'бах') || low.includes('бах');
@@ -235,7 +242,7 @@ function isClientHeader(line) {
   return false;
 }
 
-bot.start((ctx) => ctx.reply('Привет! Бот сверки. ВЕРСИЯ 5 - мороженое=300\n\nНапиши: наличка\nПотом кидай заявки.\n\n/sverka - итог по деньгам\n/yagody - итог по ягодам\n/sbros - сбросить только деньги\n/sbros_yagody - сбросить только ягоды\n/sbros_all - сбросить всё'));
+bot.start((ctx) => ctx.reply('Привет! Бот сверки.\n\nНапиши: наличка\nПотом кидай заявки.\n\n/sverka - итог по деньгам\n/yagody - итог по ягодам\n/sbros - сбросить только деньги\n/sbros_yagody - сбросить только ягоды\n/sbros_all - сбросить всё'));
 bot.command('sverka', (ctx) => ctx.replyWithMarkdown(sverkaText()));
 bot.command('yagody', (ctx) => ctx.replyWithMarkdown(yagodyText()));
 bot.command('prodazhi', (ctx) => ctx.replyWithMarkdown(yagodyText()));
@@ -248,16 +255,15 @@ bot.on('text', (ctx) => {
   const st = getState(userId);
   const text = ctx.message.text.trim();
   const low = text.toLowerCase();
-  const cleanMode = low.replace(/[^а-яa-zё]/gi, '');
-  if (low.includes('наличка') || cleanMode.includes('наличка')) { st.mode = 'nalichka'; st.client = null; return ctx.reply('✅ Режим: НАЛИЧКА\nКидай заявки по одной.'); }
-  if (low.includes('безнал') || cleanMode.includes('безнал')) { st.mode = 'beznal'; st.client = null; return ctx.reply('✅ Режим: БЕЗНАЛ\nКидай заявки по одной.'); }
-  if (low.includes('долг') || cleanMode.includes('долг')) { st.mode = 'dolg'; st.client = null; return ctx.reply('✅ Режим: ДОЛГ\nКидай заявки по одной.'); }
-  if (low.includes('сверка') || low === '/sverka') return ctx.replyWithMarkdown(sverkaText());
-  if (low.includes('ягоды') || low.includes('по ягодам') || low.includes('продажи') || low === '/yagody' || low === '/prodazhi') return ctx.replyWithMarkdown(yagodyText());
-  if (low.includes('сброс') || low === '/sbros') { day = { nalichka: [], beznal: [], dolg: [] }; st.mode = null; st.client = null; return ctx.reply('Деньги обнулены ✅ Ягоды не тронуты.'); }
-  if (low.includes('сброс ягоды') || low.includes('сброс ягод') || low === '/sbros_yagody') { berries = []; return ctx.reply('Ягоды обнулены ✅ Деньги не тронуты.'); }
-  if (low.includes('сброс все') || low === '/sbros_all') { day = { nalichka: [], beznal: [], dolg: [] }; berries = []; userState = {}; return ctx.reply('Всё обнулено ✅'); }
-  if (low.includes('сдал')) {
+  if (low === 'наличка') { st.mode = 'nalichka'; st.client = null; return ctx.reply('✅ Режим: НАЛИЧКА\nКидай заявки по одной.'); }
+  if (low === 'безнал') { st.mode = 'beznal'; st.client = null; return ctx.reply('✅ Режим: БЕЗНАЛ\nКидай заявки по одной.'); }
+  if (low === 'долг') { st.mode = 'dolg'; st.client = null; return ctx.reply('✅ Режим: ДОЛГ\nКидай заявки по одной.'); }
+  if (low === 'сверка' || low === '/sverka') return ctx.replyWithMarkdown(sverkaText());
+  if (low === 'ягоды' || low === 'по ягодам' || low === 'продажи' || low === '/yagody' || low === '/prodazhi') return ctx.replyWithMarkdown(yagodyText());
+  if (low === 'сброс' || low === '/sbros') { day = { nalichka: [], beznal: [], dolg: [] }; st.mode = null; st.client = null; return ctx.reply('Деньги обнулены ✅ Ягоды не тронуты.'); }
+  if (low === 'сброс ягоды' || low === 'сброс ягод' || low === '/sbros_yagody') { berries = []; return ctx.reply('Ягоды обнулены ✅ Деньги не тронуты.'); }
+  if (low === 'сброс все' || low === '/sbros_all') { day = { nalichka: [], beznal: [], dolg: [] }; berries = []; userState = {}; return ctx.reply('Всё обнулено ✅'); }
+  if (low.startsWith('сдал')) {
     const m = text.match(/(\d+)/);
     if (!m) return ctx.reply('Напиши: Сдал 12000');
     const sdal = parseInt(m[1]);
@@ -272,7 +278,7 @@ bot.on('text', (ctx) => {
   if (text.includes('\n')) {
     const lines = text.split('\n').map(s => s.trim()).filter(Boolean);
     let startIdx = 0;
-    if (/наличка|безнал|долг/i.test(lines[0])) startIdx = 1;
+    if (/^(наличка|безнал|долг)/i.test(lines[0])) startIdx = 1;
     let currentClient = st.client || null;
     let msgs = []; let notes = []; let orderTotal = 0;
     for (let i = startIdx; i < lines.length; i++) {
