@@ -50,7 +50,12 @@ const PRICES = {
   'черника': 600, 'черники': 600, 'брусника': 580, 'брусники': 580,
   'манго': 600, 'ананас': 500, 'ананаса': 500,
   'маракуйя': 790, 'маракуя': 780, 'маракуйи': 780, 'маракуй': 780, 'маракуйю': 780,
-  'мед': 350, 'меда': 350, 'мёд': 350, 'шин лайн': 300, 'шинлайн': 300, 'умут': 280,
+  'мед': 350, 'меда': 350, 'мёд': 350,
+  // ШИН = ШИНЛАЙН - точное, не через fuzzy, потому что "шин" 3 буквы
+  'шин лайн': 300, 'шинлайн': 300, 'шин': 300, 'шина': 300, 'шину': 300, 'шина лайн': 300,
+  'мороженое шин': 300, 'мороженое шинлайн': 300, 'мороженое шин лайн': 300,
+  'шинлайн мороженое': 300, 'шин лайн мороженое': 300, 'мороженое': 300,
+  'умут': 280,
   'пюре манго': 580, 'пюре маракуя': 780, 'пюре маракуйи': 780, 'пюре маракуй': 780, 'пюре ананас': 630, 'пюре ананаса': 630,
   'пюре малина': 640, 'пюре малины': 640, 'пюре вишня': 540, 'пюре вишни': 540, 'пюре банан': 570, 'пюре банана': 570,
   'пюре клубника': 480, 'пюре клубники': 480, 'пюре облепиха': 510, 'пюре облепихи': 510, 'пюре черника': 830, 'пюре черники': 830,
@@ -59,7 +64,6 @@ const PRICES = {
   'краш': 40, 'краша': 40,
 };
 
-// Алиасы нужны, чтобы Васаби / Тидей / Куликов и т.д. находились, даже если у них нет особого прайса на ягоды
 const CLIENT_ALIASES = {
   'вкус востока': ['вкус востока', 'вкусвостока', 'вкус восток', 'фкус востока'],
   'иксиан': ['иксиан', 'иксианн', 'ксиан', 'икссиан', 'иксиян'],
@@ -108,6 +112,10 @@ let ICE_25_KEYWORDS = [
   'коко', 'коко джин',
   'тидей',
 ];
+// ШОТ БАР - УДАЛЕН ИЗ БАЗЫ
+ICE_25_KEYWORDS = ICE_25_KEYWORDS.filter(k => k !== 'шот бар' && k !== 'шотбар' && k !== 'шот-бар');
+delete CLIENT_PRICES['шот бар'];
+delete CLIENT_ALIASES['шот бар'];
 
 // ===== ДОЛЖНИКИ И ЕЖЕМЕСЯЧНЫЕ =====
 let debtors = {};
@@ -117,11 +125,6 @@ let monthlyClients = ['мубарак'];
 
 const CRASH_PRICE = 40;
 
-// ===== НАЧАЛО - ПРАВИЛЬНО =====
-// Правило: Заведение - ДО запятой. После запятой - АДРЕС, его игнорируем.
-// Джал, Азия Молл, Политех, Сухэ Батора, Юнусалиева - это адреса, а не заведения и не товар.
-// "Макаронная, джал - 25кг" = Макаронная (в Джале) - 25кг льда, а не "джал = лёд"
-// "Мубарак, Джал:" = заголовок: клиент Мубарак, адрес Джал
 function clientPart(text) {
   if (!text) return '';
   return (text || '').split(',')[0].trim();
@@ -143,20 +146,21 @@ function levenshtein(a, b) {
   }
   return dp[m][n];
 }
-// Допустимые ошибки - только для слов длиннее 3 букв
+// ИЗМЕНЕНО: допустимые ошибки - только если слово БОЛЬШЕ 4 букв
 function allowedErrors(len) {
-  if (len <= 3) return 0;
-  if (len <= 5) return 1;
-  if (len <= 8) return 2;
+  if (len <= 4) return 0;
+  if (len <= 8) return 1;
+  if (len <= 12) return 2;
   return 3;
 }
 function isFuzzyMatch(word, candidate) {
   const w = cleanWord(word), c = cleanWord(candidate);
   if (!w || !c) return false;
   if (w === c) return true;
-  if (Math.max(w.length, c.length) <= 3) return false;
+  // ИЗМЕНЕНО: слова до 4 букв включительно - только точное совпадение
+  if (Math.max(w.length, c.length) <= 4) return false;
   if (Math.abs(w.length - c.length) > 2) return false;
-  if (c.length <= 5 && w[0] !== c[0]) return false; // Космо != Коко
+  if (c.length <= 5 && w[0] !== c[0]) return false;
   const d = levenshtein(w, c);
   const allow = allowedErrors(Math.max(w.length, c.length));
   if (d <= allow) return true;
@@ -165,7 +169,8 @@ function isFuzzyMatch(word, candidate) {
 }
 function fuzzyFind(word, candidates) {
   const w = cleanWord(word);
-  if (!w || w.length <= 3) return null;
+  // ИЗМЕНЕНО: fuzzy только для слов больше 4 букв
+  if (!w || w.length <= 4) return null;
   let best = null, bestDist = 99;
   for (const c of candidates) {
     if (!isFuzzyMatch(w, c)) continue;
@@ -197,21 +202,27 @@ function isCrashWord(text) {
   const low = (text || '').toLowerCase();
   return low.includes('краш') || low.includes('crash');
 }
+// ИЗМЕНЕНО: шин = шинлайн - точная проверка, не fuzzy
+function isShinWord(text) {
+  const low = (text || '').toLowerCase();
+  const words = low.split(/[\s,\-:\/]+/).filter(Boolean);
+  return words.includes('шин') || words.includes('шина') || words.includes('шину') || words.includes('шинлайн') || low.includes('шин лайн') || low.includes('мороженое шин');
+}
 function getIcePrice(line, forcedClient) {
-  // Проверяем ТОЛЬКО заведение, а не адрес и не всю строку
-  const fc = clientPart(forcedClient || '').toLowerCase();
-  const lineClient = clientPart(line || '').toLowerCase();
+  const fc = clientPart(forcedClient || '').toLowerCase().trim();
+  const lineClient = clientPart(line || '').toLowerCase().trim();
+  if (fc === 'шот бар' || fc === 'шотбар') return 30;
+  if (lineClient === 'шот бар' || lineClient === 'шотбар') return 30;
+  // Для льда - только точное совпадение, без fuzzy
   for (const k of ICE_25_KEYWORDS) {
-    if (fc && (fc.includes(k) || fuzzyContains(fc, k))) return 25;
-    if (lineClient && (lineClient.includes(k) || fuzzyContains(lineClient, k))) return 25;
+    if (fc === k || fc.includes(k + ' ') || fc.includes(' ' + k)) return 25;
+    if (lineClient === k) return 25;
   }
-  // Если forcedClient - это уже нормализованное имя типа "мубарак", "васаби"
   if (ICE_25_KEYWORDS.includes(fc)) return 25;
   return 30;
 }
 function extractClientFuzzy(text) {
   if (!text) return null;
-  // Ищем только ДО запятой - после запятой адрес
   const searchText = clientPart(text);
   const low = searchText.toLowerCase();
   for (const [correct, aliases] of Object.entries(CLIENT_ALIASES)) {
@@ -319,6 +330,10 @@ function findPrice(line, forcedClient) {
   if (isCrashWord(low)) {
     return { name: 'краш', price: CRASH_PRICE };
   }
+  // ИЗМЕНЕНО: шин = шинлайн - точная проверка в самом начале
+  if (isShinWord(low)) {
+    return { name: 'шин лайн', price: 300 };
+  }
   let isBakh = low.includes('бах');
   if (isBakh) {
     let clean = low.replace(/бах/g, '').trim();
@@ -343,7 +358,6 @@ function findPrice(line, forcedClient) {
       const f = fuzzyFind(w, Object.keys(cp));
       if (f) return { name: `${clientName} - ${f} (исправлено)`, price: cp[f] };
     }
-    // НЕТ ОСОБОЙ ЦЕНЫ - БЕРЕМ СТАНДАРТНУЮ, А НЕ ЛЁД
     const keysAll = Object.keys(PRICES).sort((a,b) => b.length - a.length);
     for (const k of keysAll) {
       if (k === 'кубик' || k === 'лед' || k === 'лёд' || k === 'льда' || k === 'краш' || k === 'краша') continue;
@@ -401,6 +415,8 @@ function normalizeName(name) {
     'маракуйи': 'маракуйя', 'маракуя': 'маракуйя', 'маракуй': 'маракуйя', 'маракуйю': 'маракуйя',
     'меда': 'мед', 'мёд': 'мед', 'льда': 'лёд', 'лед': 'лёд',
     'краша': 'краш',
+    'шин': 'шин лайн', 'шина': 'шин лайн', 'шину': 'шин лайн', 'шинлайн': 'шин лайн',
+    'мороженое шин': 'шин лайн', 'мороженое шинлайн': 'шин лайн', 'мороженое шин лайн': 'шин лайн', 'мороженое': 'шин лайн',
     'пюре малины': 'пюре малина', 'пюре вишни': 'пюре вишня', 'пюре банана': 'пюре банан',
     'пюре клубники': 'пюре клубника', 'пюре облепихи': 'пюре облепиха', 'пюре черники': 'пюре черника',
     'пюре смородины': 'пюре смородина', 'пюре яблока': 'пюре яблоко', 'пюре ананаса': 'пюре ананас', 'пюре маракуйи': 'пюре маракуя', 'пюре маракуй': 'пюре маракуя',
@@ -428,14 +444,12 @@ function yagodyText() {
   return `🍓 ПРОДАЖИ - ПО ЯГОДАМ\n\n${lines.join('\n')}\n—————————\n📦 Всего: ${totalQty}кг - ${totalSum} сом\n\nЧтобы обнулить только ягоды: /sbros_yagody`;
 }
 
-// Клиент, адрес - товар: "Макаронная, джал - 25кг" / "Кореана, юнусалиева - 30кг"
-// Джал / Юнусалиева - адрес, товар в таких строках - лёд (если не написан другой)
 function parseClientAddressLine(line) {
   if (!line.includes(',')) return null;
   const parts = line.split(',');
   const clientPartStr = parts[0].trim();
   const rest = parts.slice(1).join(',').trim();
-  const hasProduct = Object.keys(PRICES).some(k => fuzzyContains(rest, k)) || isCrashWord(rest) || isIceWord(rest);
+  const hasProduct = Object.keys(PRICES).some(k => fuzzyContains(rest, k)) || isCrashWord(rest) || isIceWord(rest) || isShinWord(rest);
   return { clientPart: clientPartStr, rest, hasProduct, isIceOnly: !hasProduct };
 }
 
