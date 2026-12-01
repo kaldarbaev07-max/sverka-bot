@@ -1,7 +1,6 @@
 const { Telegraf } = require('telegraf');
 const bot = new Telegraf(process.env.BOT_TOKEN);
 
-// ===== ЦЕНЫ ОБЫЧНЫЕ =====
 const PRICES = {
   'клубника': 270, 'клубники': 270, 'клубнику': 270,
   'малина': 380, 'малины': 380, 'малину': 380,
@@ -21,29 +20,28 @@ const PRICES = {
   'кубик': 30, 'лед': 30, 'лёд': 30, 'льда': 30,
 };
 
-// ===== ВСЕ ЗАВЕДЕНИЯ С ОСОБЫМ ПРАЙСОМ + ДОПУСТИМЫЕ ОШИБКИ =====
 const CLIENT_ALIASES = {
   'вкус востока': ['вкус востока', 'вкусвостока', 'вкус восток', 'фкус востока', 'вкус востака', 'вкус востоко', 'вкус востокаа', 'фкус восток', 'вкус востокк'],
-  'иксиан': ['иксиан', 'иксианн', 'ксиан', 'икссиан', 'иксиян', 'иксиан'],
-  'макаронная': ['макаронная', 'макароная', 'макаронна', 'макароннаяя', 'макароннная', 'мокаронная', 'макаронная'],
-  'ван бакс': ['ван бакс', 'ванбакс', 'ван баксс', 'ванбаксс', 'ван бакс'],
-  'мубарак': ['мубарак', 'мубаракк', 'муборак', 'маарек', 'марек', 'мобарак', 'мубарак'],
+  'иксиан': ['иксиан', 'иксианн', 'ксиан', 'икссиан', 'иксиян'],
+  'макаронная': ['макаронная', 'макароная', 'макаронна', 'макароннаяя', 'макароннная', 'мокаронная'],
+  'ван бакс': ['ван бакс', 'ванбакс', 'ван баксс', 'ванбаксс'],
+  'мубарак': ['мубарак', 'мубаракк', 'муборак', 'маарек', 'марек', 'мобарак'],
   'трюфель': ['трюфель', 'труфель', 'трюфел', 'трюфельь', 'труффель', 'трюфэль', 'труфел'],
-  'парк паб': ['парк паб', 'паркпаб', 'парк пуб', 'парк пабб', 'парк паб'],
+  'парк паб': ['парк паб', 'паркпаб', 'парк пуб', 'парк пабб'],
   'васаби': ['васаби', 'всаби', 'васабби', 'восаби', 'васаби алам', 'васаби аламедин', 'всаби аламедин', 'васаби аламидин', 'всаби алам'],
-  'тидей': ['тидей', 'тидэй', 'тидейй', 'тидэйй', 'тиди', 'тидей'],
-  'азия молл': ['азия молл', 'азия мол', 'азия моллл', 'азия мол'],
+  'тидей': ['тидей', 'тидэй', 'тидейй', 'тидэйй', 'тиди'],
+  'азия молл': ['азия молл', 'азия мол', 'азия моллл'],
   'гурме': ['гурме', 'гурмэ', 'гурмее', 'горме'],
-  'куликов': ['куликов', 'куликовв', 'куликоф', 'куликов'],
+  'куликов': ['куликов', 'куликовв', 'куликоф'],
   'борис': ['борис', 'барис', 'борисс', 'боррис'],
-  'миксология': ['миксология', 'миксологияя', 'миксологиа', 'миксология'],
+  'миксология': ['миксология', 'миксологияя', 'миксологиа'],
   'ваниль': ['ваниль', 'ванила', 'ванильь', 'ванил'],
-  'искендер': ['искендер', 'искандер', 'искендерр', 'искендер'],
-  'американо': ['американо', 'американоо', 'американо'],
-  'чокос': ['чокос', 'чокосс', 'чокос'],
-  'старый баку': ['старый баку', 'старый бакуу', 'старый баку'],
-  'шашлычная': ['шашлычная', 'шашлычнаяя', 'шашлычна', 'шашлычная'],
-  'коко': ['коко', 'кокоо', 'коко джин', 'кокоджин', 'коко'],
+  'искендер': ['искендер', 'искандер', 'искендерр'],
+  'американо': ['американо', 'американоо'],
+  'чокос': ['чокос', 'чокосс'],
+  'старый баку': ['старый баку', 'старый бакуу'],
+  'шашлычная': ['шашлычная', 'шашлычнаяя', 'шашлычна'],
+  'коко': ['коко', 'кокоо', 'коко джин', 'кокоджин'],
 };
 
 const CLIENT_PRICES = {
@@ -56,13 +54,14 @@ const CLIENT_PRICES = {
   'куликов': {}, 'борис': {}, 'миксология': {}, 'ваниль': {}, 'искендер': {},
   'американо': {}, 'чокос': {}, 'старый баку': {}, 'шашлычная': {}, 'коко': {},
 };
-
 const ICE_25_KEYWORDS = Object.keys(CLIENT_ALIASES);
 
-// ===== УМНЫЙ ПОИСК С ОПЕЧАТКАМИ - ДЛЯ ВСЕХ СЛОВ =====
-function cleanWord(s) {
-  return (s || '').toLowerCase().replace(/[^а-яa-zё]/g, '').replace(/ё/g, 'е');
+// ===== ДАТА - БИШКЕКСКОЕ ВРЕМЯ =====
+function nowDate() {
+  return new Date().toLocaleString('ru-RU', { timeZone: 'Asia/Bishkek', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
+
+function cleanWord(s) { return (s || '').toLowerCase().replace(/[^а-яa-zё]/g, '').replace(/ё/g, 'е'); }
 function levenshtein(a, b) {
   a = cleanWord(a); b = cleanWord(b);
   const m = a.length, n = b.length;
@@ -77,19 +76,12 @@ function levenshtein(a, b) {
   }
   return dp[m][n];
 }
-function allowedErrors(len) {
-  if (len <= 3) return 1;
-  if (len <= 5) return 2;
-  if (len <= 8) return 3;
-  return 4;
-}
+function allowedErrors(len) { if (len <= 3) return 1; if (len <= 5) return 2; if (len <= 8) return 3; return 4; }
 function isFuzzyMatch(word, candidate) {
   const w = cleanWord(word), c = cleanWord(candidate);
   if (!w || !c) return false;
   if (w === c) return true;
-  if (w.includes(c) || c.includes(w)) {
-    if (Math.abs(w.length - c.length) <= 2) return true;
-  }
+  if ((w.includes(c) || c.includes(w)) && Math.abs(w.length - c.length) <= 2) return true;
   const d = levenshtein(w, c);
   const allow = allowedErrors(Math.max(w.length, c.length));
   if (d <= allow) return true;
@@ -101,9 +93,8 @@ function fuzzyFind(word, candidates) {
   if (!w || w.length < 3) return null;
   let best = null, bestDist = 99;
   for (const c of candidates) {
-    const cc = cleanWord(c);
     if (!isFuzzyMatch(w, c)) continue;
-    const d = levenshtein(w, cc);
+    const d = levenshtein(w, cleanWord(c));
     if (d < bestDist) { best = c; bestDist = d; }
   }
   return best;
@@ -118,9 +109,7 @@ function fuzzyContains(text, keyword) {
     return false;
   }
   let matched = 0;
-  for (const kw of kwWords) {
-    for (const tw of txtWords) if (isFuzzyMatch(tw, kw)) { matched++; break; }
-  }
+  for (const kw of kwWords) { for (const tw of txtWords) if (isFuzzyMatch(tw, kw)) { matched++; break; } }
   return matched === kwWords.length;
 }
 function getIcePrice(line, forcedClient) {
@@ -138,8 +127,7 @@ function extractClientFuzzy(text) {
   return null;
 }
 function isIgnoreLine(line) {
-  const t = line.trim();
-  const low = t.toLowerCase();
+  const t = line.trim(); const low = t.toLowerCase();
   if (/^\+?[\d\s\-()]{9,}$/.test(t)) return true;
   if (/^\+?996/.test(t.replace(/[\s\-()]/g,''))) return true;
   if (/тел|телефон|номер/.test(low)) return true;
@@ -150,59 +138,51 @@ function isIgnoreLine(line) {
   return false;
 }
 
-// ===== ДАННЫЕ - ОТДЕЛЬНО ДЛЯ КАЖДОГО ПОЛЬЗОВАТЕЛЯ =====
-let users = {};
-function getUser(userId) {
-  if (!users[userId]) {
-    users[userId] = { day: { nalichka: [], beznal: [], dolg: [] }, berries: [], mode: null, client: null };
-  }
-  return users[userId];
+// ===== ДЕНЬГИ ОБЩИЕ, РЕЖИМ У КАЖДОГО СВОЙ =====
+let day = { nalichka: [], beznal: [], dolg: [] };
+let berries = [];
+let userState = {};
+function getState(userId) {
+  if (!userState[userId]) userState[userId] = { mode: null, client: null };
+  return userState[userId];
 }
 function totalOf(arr) { return arr.reduce((s, x) => s + x.total, 0); }
-function sverkaText(u) {
-  const n = totalOf(u.day.nalichka), b = totalOf(u.day.beznal), d = totalOf(u.day.dolg);
-  return `🧾 *СВЕРКА ЗА ДЕНЬ*\n\n💵 Наличка: ${n} сом (${u.day.nalichka.length} поз.)\n💳 Безнал: ${b} сом (${u.day.beznal.length} поз.)\n➖ Долг: ${d} сом (${u.day.dolg.length} поз.)\n—————————\n📦 ИТОГО: *${n+b+d} сом*\n\nНапиши /yagody - сколько каждой ягоды продано`;
+function sverkaText() {
+  const n = totalOf(day.nalichka), b = totalOf(day.beznal), d = totalOf(day.dolg);
+  let out = `🧾 *СВЕРКА ЗА ДЕНЬ*\n\n💵 Наличка: ${n} сом (${day.nalichka.length} поз.)\n💳 Безнал: ${b} сом (${day.beznal.length} поз.)\n➖ Долг: ${d} сом (${day.dolg.length} поз.)\n—————————\n📦 ИТОГО: *${n+b+d} сом*\n\n`;
+  // Список с датой
+  const all = [
+    ...day.nalichka.map(x => ({...x, type: '💵'})),
+    ...day.beznal.map(x => ({...x, type: '💳'})),
+    ...day.dolg.map(x => ({...x, type: '➖'})),
+  ];
+  if (all.length) {
+    out += `*Заявки:*\n`;
+    out += all.map(x => `${x.type} ${x.date} - ${x.line} = ${x.total} сом`).join('\n');
+  }
+  out += `\n\nНапиши /yagody - сколько каждой ягоды продано`;
+  return out;
 }
 function normalizeName(name) {
   let n = name.toLowerCase();
-  for (const c of Object.keys(CLIENT_PRICES)) {
-    if (n.startsWith(c + ' - ')) n = n.slice(c.length + 3);
-  }
+  for (const c of Object.keys(CLIENT_PRICES)) { if (n.startsWith(c + ' - ')) n = n.slice(c.length + 3); }
   n = n.replace(' (исправлено)', '').replace(' (бах, исправлено)', '').replace(' (бах)', '').replace('лёд (кубик)', 'лёд').trim();
-  const map = {
-    'клубники': 'клубника', 'клубнику': 'клубника',
-    'малины': 'малина', 'малину': 'малина',
-    'смородины': 'смородина', 'смородину': 'смородина',
-    'черная смородина': 'смородина черная', 'черной смородины': 'смородина черная',
-    'красная смородина': 'смородина красная', 'красной смородины': 'смородина красная',
-    'облепихи': 'облепиха', 'облепиху': 'облепиха',
-    'ежевики': 'ежевика', 'вишни': 'вишня', 'голубики': 'голубика', 'клюквы': 'клюква',
-    'черники': 'черника', 'брусники': 'брусника', 'ананаса': 'ананас',
-    'маракуйи': 'маракуйя', 'маракуя': 'маракуйя', 'маракуй': 'маракуйя', 'маракуйю': 'маракуйя',
-    'меда': 'мед', 'мёд': 'мед', 'льда': 'лёд', 'лед': 'лёд',
-    'пюре малины': 'пюре малина', 'пюре вишни': 'пюре вишня', 'пюре банана': 'пюре банан',
-    'пюре клубники': 'пюре клубника', 'пюре облепихи': 'пюре облепиха', 'пюре черники': 'пюре черника',
-    'пюре смородины': 'пюре смородина', 'пюре яблока': 'пюре яблоко', 'пюре ананаса': 'пюре ананас', 'пюре маракуйи': 'пюре маракуя', 'пюре маракуй': 'пюре маракуя',
-  };
+  const map = { 'клубники': 'клубника', 'клубнику': 'клубника', 'малины': 'малина', 'малину': 'малина', 'смородины': 'смородина', 'смородину': 'смородина', 'черная смородина': 'смородина черная', 'черной смородины': 'смородина черная', 'красная смородина': 'смородина красная', 'красной смородины': 'смородина красная', 'облепихи': 'облепиха', 'облепиху': 'облепиха', 'ежевики': 'ежевика', 'вишни': 'вишня', 'голубики': 'голубика', 'клюквы': 'клюква', 'черники': 'черника', 'брусники': 'брусника', 'ананаса': 'ананас', 'маракуйи': 'маракуйя', 'маракуя': 'маракуйя', 'маракуй': 'маракуйя', 'маракуйю': 'маракуйя', 'меда': 'мед', 'мёд': 'мед', 'льда': 'лёд', 'лед': 'лёд', 'пюре малины': 'пюре малина', 'пюре вишни': 'пюре вишня', 'пюре банана': 'пюре банан', 'пюре клубники': 'пюре клубника', 'пюре облепихи': 'пюре облепиха', 'пюре черники': 'пюре черника', 'пюре смородины': 'пюре смородина', 'пюре яблока': 'пюре яблоко', 'пюре ананаса': 'пюре ананас', 'пюре маракуйи': 'пюре маракуя', 'пюре маракуй': 'пюре маракуя' };
   if (map[n]) n = map[n];
   return n;
 }
-function yagodyText(u) {
-  if (!u.berries.length) return 'По ягодам еще ничего не продано.\n\nЧтобы обнулить ягоды: /sbros_yagody';
+function yagodyText() {
+  if (!berries.length) return 'По ягодам еще ничего не продано.\n\nЧтобы обнулить ягоды: /sbros_yagody';
   const groups = {};
-  for (const item of u.berries) {
+  for (const item of berries) {
     const key = normalizeName(item.name);
     if (!groups[key]) groups[key] = { qty: 0, total: 0 };
-    groups[key].qty += item.qty;
-    groups[key].total += item.total;
+    groups[key].qty += item.qty; groups[key].total += item.total;
   }
   const sorted = Object.entries(groups).sort((a,b) => b[1].qty - a[1].qty);
-  let lines = sorted.map(([name, v]) => {
-    const pretty = name.charAt(0).toUpperCase() + name.slice(1);
-    return `${pretty}: ${v.qty}кг - ${v.total} сом`;
-  });
-  const totalQty = u.berries.reduce((s,x) => s + x.qty, 0);
-  const totalSum = u.berries.reduce((s,x) => s + x.total, 0);
+  let lines = sorted.map(([name, v]) => { const pretty = name.charAt(0).toUpperCase() + name.slice(1); return `${pretty}: ${v.qty}кг - ${v.total} сом`; });
+  const totalQty = berries.reduce((s,x) => s + x.qty, 0);
+  const totalSum = berries.reduce((s,x) => s + x.total, 0);
   return `🍓 *ПРОДАЖИ - ПО ЯГОДАМ*\n\n${lines.join('\n')}\n—————————\n📦 Всего: *${totalQty}кг - ${totalSum} сом*\n\nЧтобы обнулить только ягоды: /sbros_yagody`;
 }
 function findPrice(line, forcedClient) {
@@ -212,15 +192,9 @@ function findPrice(line, forcedClient) {
   if (isBakh) {
     let clean = low.replace(/бах/g, '').trim();
     const keysPure = Object.keys(PRICES).filter(k => k.startsWith('пюре')).sort((a,b) => b.length - a.length);
-    for (const k of keysPure) {
-      let prod = k.replace('пюре ', '');
-      if (fuzzyContains(clean, prod)) return { name: `${k} (бах)`, price: PRICES[k] };
-    }
+    for (const k of keysPure) { let prod = k.replace('пюре ', ''); if (fuzzyContains(clean, prod)) return { name: `${k} (бах)`, price: PRICES[k] }; }
     const words = clean.split(/[\s-]+/);
-    for (const w of words) {
-      const f = fuzzyFind(w, keysPure.map(k => k.replace('пюре ','')));
-      if (f) { const full = 'пюре ' + f; return { name: `${full} (бах, исправлено)`, price: PRICES[full] || 580 }; }
-    }
+    for (const w of words) { const f = fuzzyFind(w, keysPure.map(k => k.replace('пюре ',''))); if (f) { const full = 'пюре ' + f; return { name: `${full} (бах, исправлено)`, price: PRICES[full] || 580 }; } }
   }
   let clientName = extractClientFuzzy(line) || extractClientFuzzy(forcedClient);
   if (clientName) {
@@ -228,28 +202,17 @@ function findPrice(line, forcedClient) {
     const keys = Object.keys(cp).sort((a,b) => b.length - a.length);
     for (const k of keys) if (fuzzyContains(low, k)) return { name: `${clientName} - ${k}`, price: cp[k] };
     const words = low.split(/[\s-]+/);
-    for (const w of words) {
-      const f = fuzzyFind(w, Object.keys(cp));
-      if (f) return { name: `${clientName} - ${f} (исправлено)`, price: cp[f] };
-    }
+    for (const w of words) { const f = fuzzyFind(w, Object.keys(cp)); if (f) return { name: `${clientName} - ${f} (исправлено)`, price: cp[f] }; }
     return { name: `${clientName} - лёд (кубик)`, price: icePrice };
   }
-  if (fuzzyContains(low, 'лёд') || fuzzyContains(low, 'лед') || fuzzyContains(low, 'кубик') || fuzzyContains(low, 'гурме') || fuzzyContains(low, 'гурмэ') || fuzzyContains(low, 'льда')) {
-    return { name: 'лёд (кубик)', price: icePrice };
-  }
+  if (fuzzyContains(low, 'лёд') || fuzzyContains(low, 'лед') || fuzzyContains(low, 'кубик') || fuzzyContains(low, 'гурме') || fuzzyContains(low, 'гурмэ') || fuzzyContains(low, 'льда')) return { name: 'лёд (кубик)', price: icePrice };
   const keys = Object.keys(PRICES).sort((a,b) => b.length - a.length);
-  for (const k of keys) {
-    if (k === 'кубик' || k === 'лед' || k === 'лёд' || k === 'льда') continue;
-    if (fuzzyContains(low, k)) return { name: k, price: PRICES[k] };
-  }
+  for (const k of keys) { if (k === 'кубик' || k === 'лед' || k === 'лёд' || k === 'льда') continue; if (fuzzyContains(low, k)) return { name: k, price: PRICES[k] }; }
   const words = low.split(/[\s-]+/);
-  for (const w of words) {
-    const f = fuzzyFind(w, Object.keys(PRICES));
-    if (f) return { name: `${f} (исправлено)`, price: PRICES[f] };
-  }
+  for (const w of words) { const f = fuzzyFind(w, Object.keys(PRICES)); if (f) return { name: `${f} (исправлено)`, price: PRICES[f] }; }
   return { name: 'лёд (кубик)', price: icePrice };
 }
-function addOne(u, line, type, client) {
+function addOne(line, type, client) {
   const all = [...line.matchAll(/(\d+[.,]?\d*)\s*(кг|kg)?/gi)];
   if (!all.length) return { error: 'нет количества' };
   let withKg = all.filter(x => x[2]);
@@ -257,10 +220,11 @@ function addOne(u, line, type, client) {
   const qty = parseFloat(m[1].replace(',', '.'));
   const found = findPrice(line, client);
   const total = Math.round(qty * found.price);
+  const date = nowDate();
   const fullLine = client ? `${client}: ${line}` : line;
-  u.day[type].push({ line: fullLine, qty, name: found.name, price: found.price, total });
-  u.berries.push({ qty, name: found.name, price: found.price, total });
-  return { ok: true, qty, name: found.name, price: found.price, total, typeTotal: totalOf(u.day[type]) };
+  day[type].push({ line: fullLine, qty, name: found.name, price: found.price, total, date });
+  berries.push({ qty, name: found.name, price: found.price, total, date });
+  return { ok: true, qty, name: found.name, price: found.price, total, date, typeTotal: totalOf(day[type]) };
 }
 function isClientHeader(line) {
   const t = line.trim();
@@ -272,73 +236,62 @@ function isClientHeader(line) {
 }
 
 bot.start((ctx) => ctx.reply('Привет! Бот сверки.\n\nНапиши: наличка\nПотом кидай заявки.\n\n/sverka - итог по деньгам\n/yagody - итог по ягодам\n/sbros - сбросить только деньги\n/sbros_yagody - сбросить только ягоды\n/sbros_all - сбросить всё'));
-bot.command('sverka', (ctx) => ctx.replyWithMarkdown(sverkaText(getUser(ctx.from.id))));
-bot.command('yagody', (ctx) => ctx.replyWithMarkdown(yagodyText(getUser(ctx.from.id))));
-bot.command('prodazhi', (ctx) => ctx.replyWithMarkdown(yagodyText(getUser(ctx.from.id))));
-bot.command('sbros', (ctx) => { const u = getUser(ctx.from.id); u.day = { nalichka: [], beznal: [], dolg: [] }; u.mode = null; u.client = null; ctx.reply('Деньги обнулены ✅\nЯгоды НЕ тронуты - они считаются отдельно.\nЧтобы обнулить ягоды: /sbros_yagody'); });
-bot.command('sbros_yagody', (ctx) => { const u = getUser(ctx.from.id); u.berries = []; ctx.reply('Ягоды обнулены ✅\nДеньги НЕ тронуты.\nЧтобы обнулить деньги: /sbros'); });
-bot.command('sbros_all', (ctx) => { const u = getUser(ctx.from.id); u.day = { nalichka: [], beznal: [], dolg: [] }; u.berries = []; u.mode = null; u.client = null; ctx.reply('Всё обнулено ✅ Деньги + ягоды.'); });
+bot.command('sverka', (ctx) => ctx.replyWithMarkdown(sverkaText()));
+bot.command('yagody', (ctx) => ctx.replyWithMarkdown(yagodyText()));
+bot.command('prodazhi', (ctx) => ctx.replyWithMarkdown(yagodyText()));
+bot.command('sbros', (ctx) => { day = { nalichka: [], beznal: [], dolg: [] }; userState[ctx.from.id] = { mode: null, client: null }; ctx.reply('Деньги обнулены ✅\nЯгоды НЕ тронуты.'); });
+bot.command('sbros_yagody', (ctx) => { berries = []; ctx.reply('Ягоды обнулены ✅\nДеньги НЕ тронуты.'); });
+bot.command('sbros_all', (ctx) => { day = { nalichka: [], beznal: [], dolg: [] }; berries = []; userState = {}; ctx.reply('Всё обнулено ✅ Деньги + ягоды.'); });
 
 bot.on('text', (ctx) => {
   const userId = ctx.from.id;
-  const u = getUser(userId);
+  const st = getState(userId);
   const text = ctx.message.text.trim();
   const low = text.toLowerCase();
-  if (low === 'наличка') { u.mode = 'nalichka'; u.client = null; return ctx.reply('✅ Режим: НАЛИЧКА\nКидай заявки по одной.'); }
-  if (low === 'безнал') { u.mode = 'beznal'; u.client = null; return ctx.reply('✅ Режим: БЕЗНАЛ\nКидай заявки по одной.'); }
-  if (low === 'долг') { u.mode = 'dolg'; u.client = null; return ctx.reply('✅ Режим: ДОЛГ\nКидай заявки по одной.'); }
-  if (low === 'сверка' || low === '/sverka') return ctx.replyWithMarkdown(sverkaText(u));
-  if (low === 'ягоды' || low === 'по ягодам' || low === 'продажи' || low === '/yagody' || low === '/prodazhi') return ctx.replyWithMarkdown(yagodyText(u));
-  if (low === 'сброс' || low === '/sbros') { u.day = { nalichka: [], beznal: [], dolg: [] }; u.mode = null; u.client = null; return ctx.reply('Деньги обнулены ✅ Ягоды не тронуты.'); }
-  if (low === 'сброс ягоды' || low === 'сброс ягод' || low === '/sbros_yagody') { u.berries = []; return ctx.reply('Ягоды обнулены ✅ Деньги не тронуты.'); }
-  if (low === 'сброс все' || low === '/sbros_all') { u.day = { nalichka: [], beznal: [], dolg: [] }; u.berries = []; u.mode = null; u.client = null; return ctx.reply('Всё обнулено ✅'); }
+  if (low === 'наличка') { st.mode = 'nalichka'; st.client = null; return ctx.reply('✅ Режим: НАЛИЧКА\nКидай заявки по одной.'); }
+  if (low === 'безнал') { st.mode = 'beznal'; st.client = null; return ctx.reply('✅ Режим: БЕЗНАЛ\nКидай заявки по одной.'); }
+  if (low === 'долг') { st.mode = 'dolg'; st.client = null; return ctx.reply('✅ Режим: ДОЛГ\nКидай заявки по одной.'); }
+  if (low === 'сверка' || low === '/sverka') return ctx.replyWithMarkdown(sverkaText());
+  if (low === 'ягоды' || low === 'по ягодам' || low === 'продажи' || low === '/yagody' || low === '/prodazhi') return ctx.replyWithMarkdown(yagodyText());
+  if (low === 'сброс' || low === '/sbros') { day = { nalichka: [], beznal: [], dolg: [] }; st.mode = null; st.client = null; return ctx.reply('Деньги обнулены ✅ Ягоды не тронуты.'); }
+  if (low === 'сброс ягоды' || low === 'сброс ягод' || low === '/sbros_yagody') { berries = []; return ctx.reply('Ягоды обнулены ✅ Деньги не тронуты.'); }
+  if (low === 'сброс все' || low === '/sbros_all') { day = { nalichka: [], beznal: [], dolg: [] }; berries = []; userState = {}; return ctx.reply('Всё обнулено ✅'); }
   if (low.startsWith('сдал')) {
     const m = text.match(/(\d+)/);
     if (!m) return ctx.reply('Напиши: Сдал 12000');
     const sdal = parseInt(m[1]);
-    const nuzhno = totalOf(u.day.nalichka);
+    const nuzhno = totalOf(day.nalichka);
     const razn = sdal - nuzhno;
     if (razn === 0) return ctx.reply(`✅ Сошлось! Сдал ${sdal}, нужно ${nuzhno}.`);
     if (razn < 0) return ctx.reply(`❌ Не хватает: ${Math.abs(razn)} сом\nСдал: ${sdal}\nНужно: ${nuzhno}`);
     return ctx.reply(`⚠️ Лишнее: +${razn} сом\nСдал: ${sdal}\nНужно: ${nuzhno}`);
   }
-  const mode = u.mode;
+  const mode = st.mode;
   if (!mode) return ctx.reply('Сначала напиши: наличка / безнал / долг');
   if (text.includes('\n')) {
     const lines = text.split('\n').map(s => s.trim()).filter(Boolean);
     let startIdx = 0;
     if (/^(наличка|безнал|долг)/i.test(lines[0])) startIdx = 1;
-    let currentClient = u.client || null;
-    let msgs = [];
-    let notes = [];
-    let orderTotal = 0;
+    let currentClient = st.client || null;
+    let msgs = []; let notes = []; let orderTotal = 0;
     for (let i = startIdx; i < lines.length; i++) {
       const line = lines[i];
-      if (isClientHeader(line)) {
-        currentClient = line.replace(':', '').trim();
-        u.client = currentClient;
-        msgs.push(`📍 ${currentClient}:`);
-        continue;
-      }
+      if (isClientHeader(line)) { currentClient = line.replace(':', '').trim(); st.client = currentClient; msgs.push(`📍 ${currentClient}:`); continue; }
       if (isIgnoreLine(line)) { notes.push(line); continue; }
-      const r = addOne(u, line, mode, currentClient);
+      const r = addOne(line, mode, currentClient);
       if (r.error) msgs.push(`⚠️ ${r.error}`);
-      else { msgs.push(`  ${line} = ${r.total} сом (${r.qty}кг x ${r.price} - ${r.name})`); orderTotal += r.total; }
+      else { msgs.push(`  ${line} = ${r.total} сом (${r.qty}кг x ${r.price} - ${r.name}) [${r.date}]`); orderTotal += r.total; }
     }
-    let out = msgs.join('\n') + `\n\nСумма этой заявки: ${orderTotal} сом\nИтого ${mode}: ${totalOf(u.day[mode])} сом`;
+    let out = msgs.join('\n') + `\n\nСумма этой заявки: ${orderTotal} сом\nИтого ${mode}: ${totalOf(day[mode])} сом`;
     if (notes.length) out += `\n📝 Заметка (не считалось): ${notes.join(', ')}`;
     return ctx.reply(out);
   }
   if (isIgnoreLine(text)) return ctx.reply(`📝 Понял, заметка: ${text}\nНе считал как товар.`);
-  if (isClientHeader(text)) {
-    const c = text.replace(':', '').trim();
-    u.client = c;
-    return ctx.reply(`📍 Клиент: ${c}\nКидай теперь его товары по одному.`);
-  }
-  const r = addOne(u, text, mode, u.client);
+  if (isClientHeader(text)) { const c = text.replace(':', '').trim(); st.client = c; return ctx.reply(`📍 Клиент: ${c}\nКидай теперь его товары по одному.`); }
+  const r = addOne(text, mode, st.client);
   if (r.error) return ctx.reply(`⚠️ ${r.error}`);
   const names = { nalichka: 'Наличка', beznal: 'Безнал', dolg: 'Долг' };
-  ctx.reply(`✅ ${text} = ${r.total} сом (${r.qty}кг x ${r.price} - ${r.name})\nИтого ${names[mode]}: ${r.typeTotal} сом`);
+  ctx.reply(`✅ ${text} = ${r.total} сом (${r.qty}кг x ${r.price} - ${r.name}) [${r.date}]\nИтого ${names[mode]}: ${r.typeTotal} сом`);
 });
 
 bot.launch().then(() => console.log('Bot started!'));
