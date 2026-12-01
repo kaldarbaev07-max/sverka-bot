@@ -1,3 +1,6 @@
+const http = require('http');
+const PORT = process.env.PORT || 10000;
+http.createServer((req,res)=>{res.writeHead(200);res.end('OK')}).listen(PORT, ()=>console.log('Server on '+PORT));
 const { Telegraf } = require('telegraf');
 const bot = new Telegraf(process.env.BOT_TOKEN);
 
