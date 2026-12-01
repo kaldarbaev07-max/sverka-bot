@@ -70,7 +70,7 @@ const CLIENT_PRICES = {
   'мубарак': { 'клубника': 220, 'клубники': 220, 'малина': 340, 'малины': 340, ...SM640, ...OB340, 'манго': 600, ...MARA },
 };
 
-// ИЗМЕНЕНИЕ: убраны маарек / марек - они ловили Мараш
+// ИСПРАВЛЕНО: убраны маарек / марек - они ловили Мараш
 let ICE_25_KEYWORDS = ['мубарак', 'васаби', 'макаронная', 'макарон', 'макароная', 'куликов', 'борис', 'миксология', 'ванила', 'ваниль', 'искендер', 'американо', 'чокос', 'старый баку', 'шашлычная', 'коко', 'коко джин', 'тидей'];
 ICE_25_KEYWORDS = ICE_25_KEYWORDS.filter(k => k !== 'шот бар' && k !== 'шотбар' && k !== 'шот-бар');
 delete CLIENT_PRICES['шот бар']; delete CLIENT_ALIASES['шот бар'];
@@ -127,14 +127,14 @@ function fuzzyContains(text, keyword) {
 function isIceWord(text) { const low = (text || '').toLowerCase(); return low.includes('лёд') || low.includes('лед') || low.includes('льда') || low.includes('кубик') || low.includes('гурме') || low.includes('гурмэ'); }
 function isCrashWord(text) { const low = (text || '').toLowerCase(); return low.includes('краш') || low.includes('crash'); }
 function isShinWord(text) { const low = (text || '').toLowerCase(); const words = low.split(/[\s,\-:\/]+/).filter(Boolean); return words.includes('шин') || words.includes('шина') || words.includes('шину') || words.includes('шинлайн') || low.includes('шин лайн') || low.includes('мороженое шин'); }
-// ИЗМЕНЕНИЕ: только для льда 25 - больше ошибок
+// ИСПРАВЛЕНО: только для льда 25 - больше ошибок, чем для товаров
 function allowedErrorsIce(len) {
   if (len <= 4) return 0;
   if (len <= 6) return 2;
   if (len <= 9) return 3;
   return 4;
 }
-// ИЗМЕНЕНИЕ: для коротких имён обязательны первая И последняя буква - мараш(ш) != марек(к)
+// ИСПРАВЛЕНО: для коротких имён обязательны первая И последняя буква - мараш(ш) != марек(к)
 function isFuzzyMatchIce(word, candidate) {
   const w = cleanWord(word), c = cleanWord(candidate);
   if (!w || !c) return false; if (w === c) return true;
@@ -147,21 +147,22 @@ function isFuzzyMatchIce(word, candidate) {
   if (w[0] === c[0] && w[w.length - 1] === c[c.length - 1] && d <= allowedErrorsIce(Math.max(w.length, c.length)) + 1) return true;
   return false;
 }
+// ИСПРАВЛЕНО: не проверяем строку товара как заведение - Кубик-30кг больше не даёт Куликов
 function getIcePrice(line, forcedClient) {
-  const fc = clientPart(forcedClient || '').toLowerCase().trim(); const lineClient = clientPart(line || '').toLowerCase().trim();
+  const fc = clientPart(forcedClient || '').toLowerCase().trim();
+  const lineClient = (line && line.includes(',')) ? clientPart(line || '').toLowerCase().trim() : '';
   if (fc === 'шот бар' || fc === 'шотбар' || fc === 'шот-бар') return 30;
   if (lineClient === 'шот бар' || lineClient === 'шотбар') return 30;
   if (fc.startsWith('мараш') || lineClient.startsWith('мараш')) return 30;
+  const splitWords = (s) => (s || '').toLowerCase().split(/[\s,\-:\/]+/).filter(w => w && !/\d/.test(w) && w !== 'кубик' && w !== 'кг' && w !== 'лед' && w !== 'лёд' && w !== 'льда' && w !== 'краш');
   for (const k of ICE_25_KEYWORDS) {
     if (fc === k || lineClient === k) return 25;
-    if (k.length >= 7 && (fc.startsWith(k) || lineClient.startsWith(k))) return 25;
-    if (fc.includes(' ' + k) || lineClient.includes(' ' + k)) return 25;
-    const fcWords = fc.split(/[\s]+/);
-    for (const w of fcWords) if (isFuzzyMatchIce(w, k)) return 25;
-    const lcWords = lineClient.split(/[\s]+/);
-    for (const w of lcWords) if (isFuzzyMatchIce(w, k)) return 25;
+    if (k.length >= 7 && (fc.startsWith(k) || (lineClient && lineClient.startsWith(k)))) return 25;
+    if (fc.includes(' ' + k) || (lineClient && lineClient.includes(' ' + k))) return 25;
+    for (const w of splitWords(fc)) if (isFuzzyMatchIce(w, k)) return 25;
+    for (const w of splitWords(lineClient)) if (isFuzzyMatchIce(w, k)) return 25;
     if (k.includes(' ') && isFuzzyMatchIce(fc, k)) return 25;
-    if (k.includes(' ') && isFuzzyMatchIce(lineClient, k)) return 25;
+    if (k.includes(' ') && lineClient && isFuzzyMatchIce(lineClient, k)) return 25;
   }
   if (ICE_25_KEYWORDS.includes(fc)) return 25; return 30;
 }
