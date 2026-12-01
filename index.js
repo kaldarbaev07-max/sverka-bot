@@ -16,23 +16,23 @@ const mainKeyboard = Markup.keyboard([
   ['🏪 Клиенты', '🗑 Сброс', '🍓 Сброс ягод'],
 ]).resize();
 
-// ===== МЕНЮ КОМАНД СЛЕВА ОТ ПОЛЯ ВВОДА =====
+// ===== МЕНЮ КОМАНД =====
 bot.telegram.setMyCommands([
   { command: 'start', description: 'Показать кнопки' },
-  { command: 'sverka', description: '🧾 Сверка за день' },
-  { command: 'yagody', description: '🍓 Сколько каждой ягоды продано' },
-  { command: 'tovary', description: '📋 Все товары и цены' },
-  { command: 'clients', description: '🏪 Все заведения с особым прайсом' },
-  { command: 'add', description: '➕ Добавить товар: /add Киви 450' },
-  { command: 'add_zavedenie', description: '🏪 Новое заведение: /add_zavedenie Васаби' },
-  { command: 'add_client', description: '💰 Цена для заведения: /add_client Васаби клубника 250' },
-  { command: 'copy_client', description: '📋 Скопировать прайс: /copy_client Мубарак Тидей' },
-  { command: 'add_ice25', description: '🧊 Лёд по 25: /add_ice25 Васаби' },
-  { command: 'del', description: '❌ Удалить товар: /del Киви' },
-  { command: 'del_client', description: '❌ Удалить заведение: /del_client Васаби' },
-  { command: 'sbros', description: '🗑 Сбросить только деньги' },
-  { command: 'sbros_yagody', description: '🍓 Сбросить только ягоды' },
-  { command: 'sbros_all', description: '🗑 Сбросить всё' },
+  { command: 'sverka', description: 'Сверка за день' },
+  { command: 'yagody', description: 'Сколько каждой ягоды продано' },
+  { command: 'tovary', description: 'Все товары и цены' },
+  { command: 'clients', description: 'Все заведения с особым прайсом' },
+  { command: 'add', description: 'Добавить товар: /add Киви 450' },
+  { command: 'add_zavedenie', description: 'Новое заведение: /add_zavedenie Васаби' },
+  { command: 'add_client', description: 'Цена для заведения: /add_client Васаби клубника 250' },
+  { command: 'copy_client', description: 'Скопировать прайс: /copy_client Мубарак Тидей' },
+  { command: 'add_ice25', description: 'Лёд по 25: /add_ice25 Васаби' },
+  { command: 'del', description: 'Удалить товар: /del Киви' },
+  { command: 'del_client', description: 'Удалить заведение: /del_client Васаби' },
+  { command: 'sbros', description: 'Сбросить только деньги' },
+  { command: 'sbros_yagody', description: 'Сбросить только ягоды' },
+  { command: 'sbros_all', description: 'Сбросить всё' },
 ]).catch(()=>{});
 
 // ===== ЦЕНЫ ДЛЯ ВСЕХ =====
@@ -188,6 +188,7 @@ let userClient = {};
 
 function extractClient(text) { return extractClientFuzzy(text); }
 
+// ИСПРАВЛЕНО: без * и Markdown, обычный текст
 function tovaryText() {
   const seen = new Set();
   let lines = [];
@@ -200,15 +201,15 @@ function tovaryText() {
   }
   lines.push(`Лёд (кубик / гурме) - 30 сом, для списка 25 - 25 сом`);
   lines.push(`Краш - 40 сом для всех`);
-  return `📋 *ТОВАРЫ И ЦЕНЫ*\n\n${lines.join('\n')}\n\nДобавить: /add Киви 450\nДля клиента: /add_client Мубарак киви 400\nУдалить: /del Киви`;
+  return `📋 ТОВАРЫ И ЦЕНЫ\n\n${lines.join('\n')}\n\nДобавить: /add Киви 450\nДля клиента: /add_client Мубарак киви 400\nУдалить: /del Киви`;
 }
 
 function clientsText() {
-  let out = `🏪 *КЛИЕНТЫ С ОСОБЫМ ПРАЙСОМ*\n\n`;
+  let out = `🏪 КЛИЕНТЫ С ОСОБЫМ ПРАЙСОМ\n\n`;
   for (const [client, prices] of Object.entries(CLIENT_PRICES)) {
-    const ice = getIcePrice('', client) === 25 ? '🧊 лёд 25' : '🧊 лёд 30';
+    const ice = getIcePrice('', client) === 25 ? 'лёд 25' : 'лёд 30';
     const items = Object.entries(prices).map(([k,v]) => `${k} ${v}`).join(', ');
-    out += `*${client}* (${ice})\n${items}\n\n`;
+    out += `${client} (${ice})\n${items}\n\n`;
   }
   out += `Лёд по 25 также у: ${ICE_25_KEYWORDS.join(', ')}\n\nДобавить заведение: /add_zavedenie Васаби\nДобавить цену: /add_client Васаби клубника 250\nЛёд 25: /add_ice25 Васаби`;
   return out;
@@ -266,7 +267,7 @@ function totalOf(arr) { return arr.reduce((s, x) => s + x.total, 0); }
 
 function sverkaText() {
   const n = totalOf(day.nalichka), b = totalOf(day.beznal), d = totalOf(day.dolg);
-  return `🧾 *СВЕРКА ЗА ДЕНЬ*\n\n💵 Наличка: ${n} сом (${day.nalichka.length} поз.)\n💳 Безнал: ${b} сом (${day.beznal.length} поз.)\n➖ Долг: ${d} сом (${day.dolg.length} поз.)\n—————————\n📦 ИТОГО: *${n+b+d} сом*\n\nНапиши /yagody - сколько каждой ягоды продано`;
+  return `🧾 СВЕРКА ЗА ДЕНЬ\n\n💵 Наличка: ${n} сом (${day.nalichka.length} поз.)\n💳 Безнал: ${b} сом (${day.beznal.length} поз.)\n➖ Долг: ${d} сом (${day.dolg.length} поз.)\n—————————\n📦 ИТОГО: ${n+b+d} сом\n\nНапиши /yagody - сколько каждой ягоды продано`;
 }
 
 function normalizeName(name) {
@@ -311,7 +312,7 @@ function yagodyText() {
   });
   const totalQty = berries.reduce((s,x) => s + x.qty, 0);
   const totalSum = berries.reduce((s,x) => s + x.total, 0);
-  return `🍓 *ПРОДАЖИ - ПО ЯГОДАМ*\n\n${lines.join('\n')}\n—————————\n📦 Всего: *${totalQty}кг - ${totalSum} сом*\n\nЧтобы обнулить только ягоды: /sbros_yagody`;
+  return `🍓 ПРОДАЖИ - ПО ЯГОДАМ\n\n${lines.join('\n')}\n—————————\n📦 Всего: ${totalQty}кг - ${totalSum} сом\n\nЧтобы обнулить только ягоды: /sbros_yagody`;
 }
 
 function parseClientAddressLine(line) {
@@ -360,11 +361,12 @@ function isClientHeader(line) {
 }
 
 bot.start((ctx) => ctx.reply('Привет! Бот сверки.\n\nЖми кнопки внизу 👇\n\n💵 Наличка - потом кидай заявки.\n🧾 Сверка - итог по деньгам\n🍓 Ягоды - сколько каждой ягоды', mainKeyboard));
-bot.command('sverka', (ctx) => ctx.replyWithMarkdown(sverkaText(), mainKeyboard));
-bot.command('yagody', (ctx) => ctx.replyWithMarkdown(yagodyText(), mainKeyboard));
-bot.command('prodazhi', (ctx) => ctx.replyWithMarkdown(yagodyText(), mainKeyboard));
-bot.command('tovary', (ctx) => ctx.replyWithMarkdown(tovaryText(), mainKeyboard));
-bot.command('clients', (ctx) => ctx.replyWithMarkdown(clientsText(), mainKeyboard));
+// ИСПРАВЛЕНО: везде обычный reply, без Markdown
+bot.command('sverka', (ctx) => ctx.reply(sverkaText(), mainKeyboard));
+bot.command('yagody', (ctx) => ctx.reply(yagodyText(), mainKeyboard));
+bot.command('prodazhi', (ctx) => ctx.reply(yagodyText(), mainKeyboard));
+bot.command('tovary', (ctx) => ctx.reply(tovaryText(), mainKeyboard));
+bot.command('clients', (ctx) => ctx.reply(clientsText(), mainKeyboard));
 bot.command('sbros', (ctx) => { day = { nalichka: [], beznal: [], dolg: [] }; ctx.reply('Деньги обнулены ✅\nРежим остался - кидай дальше.\nЯгоды НЕ тронуты.', mainKeyboard); });
 bot.command('sbros_yagody', (ctx) => { berries = []; ctx.reply('Ягоды обнулены ✅\nДеньги НЕ тронуты.', mainKeyboard); });
 bot.command('sbros_all', (ctx) => { day = { nalichka: [], beznal: [], dolg: [] }; berries = []; ctx.reply('Всё обнулено ✅ Деньги + ягоды.', mainKeyboard); });
@@ -438,22 +440,23 @@ bot.on('text', (ctx) => {
   const text = ctx.message.text.trim();
   const low = text.toLowerCase();
 
-  // Приветствия - чтобы бот отвечал на ayy / привет
   if (['ayy','ау','ауу','привет','hello','hi','ку','эй','ты тут','ты здесь','ало','алло'].includes(low)) {
     return ctx.reply('Я тут ✅\nЖми кнопку внизу 👇\n💵 Наличка / 💳 Безнал / ➖ Долг', mainKeyboard);
   }
 
-  // КНОПКИ
-  if (low === '💵 наличка' || low === 'наличка') { userMode[userId] = 'nalichka'; userClient[userId] = null; return ctx.reply('✅ Режим: НАЛИЧКА\nКидай заявки по одной.', mainKeyboard); }
-  if (low === '💳 безнал' || low === 'безнал') { userMode[userId] = 'beznal'; userClient[userId] = null; return ctx.reply('✅ Режим: БЕЗНАЛ\nКидай заявки по одной.', mainKeyboard); }
-  if (low === '➖ долг' || low === 'долг') { userMode[userId] = 'dolg'; userClient[userId] = null; return ctx.reply('✅ Режим: ДОЛГ\nКидай заявки по одной.', mainKeyboard); }
-  if (low === '🧾 сверка' || low === 'сверка' || low === '/sverka') return ctx.replyWithMarkdown(sverkaText(), mainKeyboard);
-  if (low === '🍓 ягоды' || low === 'ягоды' || low === 'по ягодам' || low === 'продажи' || low === '/yagody' || low === '/prodazhi') return ctx.replyWithMarkdown(yagodyText(), mainKeyboard);
-  if (low === '📋 товары' || low === 'товары' || low === '/tovary') return ctx.replyWithMarkdown(tovaryText(), mainKeyboard);
-  if (low === '🏪 клиенты' || low === 'клиенты' || low === 'заведения' || low === '/clients') return ctx.replyWithMarkdown(clientsText(), mainKeyboard);
-  if (low === '🗑 сброс' || low === 'сброс' || low === '/sbros') { day = { nalichka: [], beznal: [], dolg: [] }; return ctx.reply('Деньги обнулены ✅ Режим остался - кидай дальше.\nЯгоды не тронуты.', mainKeyboard); }
-  if (low === '🍓 сброс ягод' || low === 'сброс ягоды' || low === 'сброс ягод' || low === '/sbros_yagody') { berries = []; return ctx.reply('Ягоды обнулены ✅ Деньги не тронуты.', mainKeyboard); }
-  if (low === 'сброс все' || low === '/sbros_all') { day = { nalichka: [], beznal: [], dolg: [] }; berries = []; return ctx.reply('Всё обнулено ✅', mainKeyboard); }
+  // ИСПРАВЛЕНО: проверяем по слову, эмодзи не важен
+  if (low.includes('наличка')) { userMode[userId] = 'nalichka'; userClient[userId] = null; return ctx.reply('✅ Режим: НАЛИЧКА\nКидай заявки по одной.', mainKeyboard); }
+  if (low.includes('безнал')) { userMode[userId] = 'beznal'; userClient[userId] = null; return ctx.reply('✅ Режим: БЕЗНАЛ\nКидай заявки по одной.', mainKeyboard); }
+  if (low.includes('долг')) { userMode[userId] = 'dolg'; userClient[userId] = null; return ctx.reply('✅ Режим: ДОЛГ\nКидай заявки по одной.', mainKeyboard); }
+
+  // ВАЖНО: сначала проверяем "сброс ягод", потом просто "ягоды", иначе путается
+  if (low.includes('сброс ягод') || low.includes('сброс ягоды')) { berries = []; return ctx.reply('Ягоды обнулены ✅ Деньги не тронуты.', mainKeyboard); }
+  if (low.includes('сброс')) { day = { nalichka: [], beznal: [], dolg: [] }; return ctx.reply('Деньги обнулены ✅ Режим остался - кидай дальше.\nЯгоды не тронуты.', mainKeyboard); }
+  if (low.includes('сверка')) return ctx.reply(sverkaText(), mainKeyboard);
+  if (low.includes('ягоды') || low.includes('по ягодам') || low.includes('продажи')) return ctx.reply(yagodyText(), mainKeyboard);
+  if (low.includes('товары')) return ctx.reply(tovaryText(), mainKeyboard);
+  if (low.includes('клиенты') || low.includes('заведения')) return ctx.reply(clientsText(), mainKeyboard);
+
   if (low.startsWith('добавить ') || low.startsWith('добавь ')) {
     const rest = text.replace(/^добавить\s+/i, '').replace(/^добавь\s+/i, '').trim();
     const parts = rest.split(/\s+/);
