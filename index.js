@@ -12,12 +12,7 @@ const PRICES = {
   'черника': 600, 'черники': 600, 'брусника': 580, 'брусники': 580,
   'манго': 600, 'ананас': 500, 'ананаса': 500,
   'маракуйя': 790, 'маракуя': 780, 'маракуйи': 780, 'маракуй': 780, 'маракуйю': 780,
-  'мед': 350, 'меда': 350, 'мёд': 350,
-  // ШИН - ВСЕ ВАРИАНТЫ = МОРОЖЕНОЕ ШИНЛАЙН ПО 300
-  'шин лайн': 300, 'шинлайн': 300, 'шин': 300, 'шина': 300, 'шину': 300,
-  'мороженое шин': 300, 'мороженое шинлайн': 300, 'мороженое шин лайн': 300,
-  'шинлайн мороженое': 300, 'шин лайн мороженое': 300, 'мороженое': 300, 'мороженое шин лайн': 300,
-  'умут': 280,
+  'мед': 350, 'меда': 350, 'мёд': 350, 'шин лайн': 300, 'шинлайн': 300, 'умут': 280,
   'пюре манго': 580, 'пюре маракуя': 780, 'пюре маракуйи': 780, 'пюре маракуй': 780, 'пюре ананас': 630, 'пюре ананаса': 630,
   'пюре малина': 640, 'пюре малины': 640, 'пюре вишня': 540, 'пюре вишни': 540, 'пюре банан': 570, 'пюре банана': 570,
   'пюре клубника': 480, 'пюре клубники': 480, 'пюре облепиха': 510, 'пюре облепихи': 510, 'пюре черника': 830, 'пюре черники': 830,
@@ -61,9 +56,11 @@ const CLIENT_PRICES = {
 };
 const ICE_25_KEYWORDS = Object.keys(CLIENT_ALIASES);
 
+// ===== ДАТА - БИШКЕКСКОЕ ВРЕМЯ =====
 function nowDate() {
   return new Date().toLocaleString('ru-RU', { timeZone: 'Asia/Bishkek', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
+
 function cleanWord(s) { return (s || '').toLowerCase().replace(/[^а-яa-zё]/g, '').replace(/ё/g, 'е'); }
 function levenshtein(a, b) {
   a = cleanWord(a); b = cleanWord(b);
@@ -141,6 +138,7 @@ function isIgnoreLine(line) {
   return false;
 }
 
+// ===== ДЕНЬГИ ОБЩИЕ, РЕЖИМ У КАЖДОГО СВОЙ =====
 let day = { nalichka: [], beznal: [], dolg: [] };
 let berries = [];
 let userState = {};
@@ -152,8 +150,16 @@ function totalOf(arr) { return arr.reduce((s, x) => s + x.total, 0); }
 function sverkaText() {
   const n = totalOf(day.nalichka), b = totalOf(day.beznal), d = totalOf(day.dolg);
   let out = `🧾 *СВЕРКА ЗА ДЕНЬ*\n\n💵 Наличка: ${n} сом (${day.nalichka.length} поз.)\n💳 Безнал: ${b} сом (${day.beznal.length} поз.)\n➖ Долг: ${d} сом (${day.dolg.length} поз.)\n—————————\n📦 ИТОГО: *${n+b+d} сом*\n\n`;
-  const all = [...day.nalichka.map(x => ({...x, type: '💵'})), ...day.beznal.map(x => ({...x, type: '💳'})), ...day.dolg.map(x => ({...x, type: '➖'}))];
-  if (all.length) { out += `*Заявки:*\n`; out += all.map(x => `${x.type} ${x.date} - ${x.line} = ${x.total} сом`).join('\n'); }
+  // Список с датой
+  const all = [
+    ...day.nalichka.map(x => ({...x, type: '💵'})),
+    ...day.beznal.map(x => ({...x, type: '💳'})),
+    ...day.dolg.map(x => ({...x, type: '➖'})),
+  ];
+  if (all.length) {
+    out += `*Заявки:*\n`;
+    out += all.map(x => `${x.type} ${x.date} - ${x.line} = ${x.total} сом`).join('\n');
+  }
   out += `\n\nНапиши /yagody - сколько каждой ягоды продано`;
   return out;
 }
@@ -161,7 +167,7 @@ function normalizeName(name) {
   let n = name.toLowerCase();
   for (const c of Object.keys(CLIENT_PRICES)) { if (n.startsWith(c + ' - ')) n = n.slice(c.length + 3); }
   n = n.replace(' (исправлено)', '').replace(' (бах, исправлено)', '').replace(' (бах)', '').replace('лёд (кубик)', 'лёд').trim();
-  const map = { 'клубники': 'клубника', 'клубнику': 'клубника', 'малины': 'малина', 'малину': 'малина', 'смородины': 'смородина', 'смородину': 'смородина', 'черная смородина': 'смородина черная', 'черной смородины': 'смородина черная', 'красная смородина': 'смородина красная', 'красной смородины': 'смородина красная', 'облепихи': 'облепиха', 'облепиху': 'облепиха', 'ежевики': 'ежевика', 'вишни': 'вишня', 'голубики': 'голубика', 'клюквы': 'клюква', 'черники': 'черника', 'брусники': 'брусника', 'ананаса': 'ананас', 'маракуйи': 'маракуйя', 'маракуя': 'маракуйя', 'маракуй': 'маракуйя', 'маракуйю': 'маракуйя', 'меда': 'мед', 'мёд': 'мед', 'льда': 'лёд', 'лед': 'лёд', 'пюре малины': 'пюре малина', 'пюре вишни': 'пюре вишня', 'пюре банана': 'пюре банан', 'пюре клубники': 'пюре клубника', 'пюре облепихи': 'пюре облепиха', 'пюре черники': 'пюре черника', 'пюре смородины': 'пюре смородина', 'пюре яблока': 'пюре яблоко', 'пюре ананаса': 'пюре ананас', 'пюре маракуйи': 'пюре маракуя', 'пюре маракуй': 'пюре маракуя', 'мороженое шин': 'шин лайн', 'мороженое шинлайн': 'шин лайн', 'мороженое шин лайн': 'шин лайн', 'шинлайн мороженое': 'шин лайн', 'шин': 'шин лайн', 'мороженое': 'шин лайн' };
+  const map = { 'клубники': 'клубника', 'клубнику': 'клубника', 'малины': 'малина', 'малину': 'малина', 'смородины': 'смородина', 'смородину': 'смородина', 'черная смородина': 'смородина черная', 'черной смородины': 'смородина черная', 'красная смородина': 'смородина красная', 'красной смородины': 'смородина красная', 'облепихи': 'облепиха', 'облепиху': 'облепиха', 'ежевики': 'ежевика', 'вишни': 'вишня', 'голубики': 'голубика', 'клюквы': 'клюква', 'черники': 'черника', 'брусники': 'брусника', 'ананаса': 'ананас', 'маракуйи': 'маракуйя', 'маракуя': 'маракуйя', 'маракуй': 'маракуйя', 'маракуйю': 'маракуйя', 'меда': 'мед', 'мёд': 'мед', 'льда': 'лёд', 'лед': 'лёд', 'пюре малины': 'пюре малина', 'пюре вишни': 'пюре вишня', 'пюре банана': 'пюре банан', 'пюре клубники': 'пюре клубника', 'пюре облепихи': 'пюре облепиха', 'пюре черники': 'пюре черника', 'пюре смородины': 'пюре смородина', 'пюре яблока': 'пюре яблоко', 'пюре ананаса': 'пюре ананас', 'пюре маракуйи': 'пюре маракуя', 'пюре маракуй': 'пюре маракуя' };
   if (map[n]) n = map[n];
   return n;
 }
@@ -182,41 +188,28 @@ function yagodyText() {
 function findPrice(line, forcedClient) {
   let low = line.toLowerCase();
   let icePrice = getIcePrice(line, forcedClient);
-
-  // ===== ШИН - ПРОВЕРЯЕМ ПЕРВЫМ, ДО ЛЬДА И ДО КЛИЕНТОВ =====
-  if (fuzzyContains(low, 'мороженое шин лайн') || fuzzyContains(low, 'мороженое шинлайн') || fuzzyContains(low, 'мороженое шин') || fuzzyContains(low, 'шин лайн') || fuzzyContains(low, 'шинлайн')) {
-    return { name: 'шин лайн', price: 300 };
-  }
-  // Просто "шин" или "мороженое" отдельно - тоже шинлайн
-  const words = low.split(/[\s,\-:\/]+/).filter(Boolean);
-  for (const w of words) {
-    if (isFuzzyMatch(w, 'шин') || isFuzzyMatch(w, 'шинлайн') || isFuzzyMatch(w, 'мороженое')) {
-      return { name: 'шин лайн', price: 300 };
-    }
-  }
-
   let isBakh = fuzzyContains(low, 'бах') || low.includes('бах');
   if (isBakh) {
     let clean = low.replace(/бах/g, '').trim();
     const keysPure = Object.keys(PRICES).filter(k => k.startsWith('пюре')).sort((a,b) => b.length - a.length);
     for (const k of keysPure) { let prod = k.replace('пюре ', ''); if (fuzzyContains(clean, prod)) return { name: `${k} (бах)`, price: PRICES[k] }; }
-    const words2 = clean.split(/[\s-]+/);
-    for (const w of words2) { const f = fuzzyFind(w, keysPure.map(k => k.replace('пюре ',''))); if (f) { const full = 'пюре ' + f; return { name: `${full} (бах, исправлено)`, price: PRICES[full] || 580 }; } }
+    const words = clean.split(/[\s-]+/);
+    for (const w of words) { const f = fuzzyFind(w, keysPure.map(k => k.replace('пюре ',''))); if (f) { const full = 'пюре ' + f; return { name: `${full} (бах, исправлено)`, price: PRICES[full] || 580 }; } }
   }
   let clientName = extractClientFuzzy(line) || extractClientFuzzy(forcedClient);
   if (clientName) {
     const cp = CLIENT_PRICES[clientName] || {};
     const keys = Object.keys(cp).sort((a,b) => b.length - a.length);
     for (const k of keys) if (fuzzyContains(low, k)) return { name: `${clientName} - ${k}`, price: cp[k] };
-    const words3 = low.split(/[\s-]+/);
-    for (const w of words3) { const f = fuzzyFind(w, Object.keys(cp)); if (f) return { name: `${clientName} - ${f} (исправлено)`, price: cp[f] }; }
+    const words = low.split(/[\s-]+/);
+    for (const w of words) { const f = fuzzyFind(w, Object.keys(cp)); if (f) return { name: `${clientName} - ${f} (исправлено)`, price: cp[f] }; }
     return { name: `${clientName} - лёд (кубик)`, price: icePrice };
   }
   if (fuzzyContains(low, 'лёд') || fuzzyContains(low, 'лед') || fuzzyContains(low, 'кубик') || fuzzyContains(low, 'гурме') || fuzzyContains(low, 'гурмэ') || fuzzyContains(low, 'льда')) return { name: 'лёд (кубик)', price: icePrice };
   const keys = Object.keys(PRICES).sort((a,b) => b.length - a.length);
   for (const k of keys) { if (k === 'кубик' || k === 'лед' || k === 'лёд' || k === 'льда') continue; if (fuzzyContains(low, k)) return { name: k, price: PRICES[k] }; }
-  const words4 = low.split(/[\s-]+/);
-  for (const w of words4) { const f = fuzzyFind(w, Object.keys(PRICES)); if (f) return { name: `${f} (исправлено)`, price: PRICES[f] }; }
+  const words = low.split(/[\s-]+/);
+  for (const w of words) { const f = fuzzyFind(w, Object.keys(PRICES)); if (f) return { name: `${f} (исправлено)`, price: PRICES[f] }; }
   return { name: 'лёд (кубик)', price: icePrice };
 }
 function addOne(line, type, client) {
