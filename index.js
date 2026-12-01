@@ -49,7 +49,6 @@ const CLIENT_ALIASES = {
   'старый баку': ['старый баку', 'старый бакуу'],
   'шашлычная': ['шашлычная', 'шашлычнаяя', 'шашлычна'],
   'коко': ['коко', 'кокоо', 'коко джин', 'кокоджин'],
-  'шот бар': ['шот бар', 'шотбар', 'шот барр', 'шотбарр', 'шот-бар', 'шот баар'],
 };
 
 const CLIENT_PRICES = {
@@ -60,9 +59,9 @@ const CLIENT_PRICES = {
   'мубарак': { 'клубника': 220, 'малина': 340, 'смородина': 640, 'облепиха': 340, 'манго': 600, 'маракуйя': 780 },
   'трюфель': {}, 'парк паб': {}, 'васаби': {}, 'тидей': {}, 'азия молл': {}, 'гурме': {},
   'куликов': {}, 'борис': {}, 'миксология': {}, 'ваниль': {}, 'искендер': {},
-  'американо': {}, 'чокос': {}, 'старый баку': {}, 'шашлычная': {}, 'коко': {}, 'шот бар': {},
+  'американо': {}, 'чокос': {}, 'старый баку': {}, 'шашлычная': {}, 'коко': {},
 };
-const ICE_25_KEYWORDS = Object.keys(CLIENT_ALIASES).filter(k => k !== 'шот бар');
+const ICE_25_KEYWORDS = Object.keys(CLIENT_ALIASES);
 
 function nowDate() {
   return new Date().toLocaleString('ru-RU', { timeZone: 'Asia/Bishkek', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -83,7 +82,6 @@ function levenshtein(a, b) {
   }
   return dp[m][n];
 }
-// УЖЕСТОЧИЛ: короткие слова - только 1 опечатка, чтобы Космо != Коко
 function allowedErrors(len) { if (len <= 5) return 1; if (len <= 8) return 2; return 3; }
 function isFuzzyMatch(word, candidate) {
   const w = cleanWord(word), c = cleanWord(candidate);
@@ -122,10 +120,6 @@ function fuzzyContains(text, keyword) {
 }
 function getIcePrice(line, forcedClient) {
   const combined = ((line || '') + ' ' + (forcedClient || '')).toLowerCase();
-  // ШОТ БАР - ВСЕГДА 30, ПРОВЕРЯЕМ ПЕРВЫМ, ТОЧНЫМ СОВПАДЕНИЕМ
-  if (combined.includes('шот бар') || combined.includes('шотбар') || combined.includes('шот-бар')) return 30;
-  // ЛЕД ПО 25 - ТОЛЬКО ТОЧНОЕ СОВПАДЕНИЕ ИМЕНИ КЛИЕНТА, БЕЗ FUZZY
-  // Иначе "Космо" путается с "Коко" и дает 25
   for (const k of ICE_25_KEYWORDS) {
     if (combined.includes(k)) return 25;
     const aliases = CLIENT_ALIASES[k] || [];
@@ -136,7 +130,6 @@ function getIcePrice(line, forcedClient) {
 function extractClientFuzzy(text) {
   if (!text) return null;
   const low = text.toLowerCase();
-  // СНАЧАЛА ТОЧНОЕ СОВПАДЕНИЕ - чтобы Космо не стал Коко
   for (const [correct, aliases] of Object.entries(CLIENT_ALIASES)) {
     if (low.includes(correct)) return correct;
     for (const a of aliases) if (low.includes(a)) return correct;
@@ -277,7 +270,6 @@ bot.on('text', (ctx) => {
   const st = getState(userId);
   const text = ctx.message.text.trim();
   const low = text.toLowerCase();
-  // РЕЖИМЫ - теперь через includes, эмодзи 💵 💳 ➖ не мешают
   if (low.includes('наличка')) { st.mode = 'nalichka'; st.client = null; return ctx.reply('✅ Режим: НАЛИЧКА\nКидай заявки по одной.'); }
   if (low.includes('безнал')) { st.mode = 'beznal'; st.client = null; return ctx.reply('✅ Режим: БЕЗНАЛ\nКидай заявки по одной.'); }
   if (low.includes('долг')) { st.mode = 'dolg'; st.client = null; return ctx.reply('✅ Режим: ДОЛГ\nКидай заявки по одной.'); }
