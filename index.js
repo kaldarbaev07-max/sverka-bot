@@ -37,7 +37,6 @@ const CLIENT_ALIASES = {
   'парк паб': ['парк паб', 'паркпаб', 'парк пуб', 'парк пабб'],
   'васаби': ['васаби', 'всаби', 'васабби', 'восаби', 'васаби алам', 'васаби аламедин', 'всаби аламедин', 'васаби аламидин', 'всаби алам'],
   'тидей': ['тидей', 'тидэй', 'тидейй', 'тидэйй', 'тиди'],
-  'азия молл': ['азия молл', 'азия мол', 'азия моллл'],
   'куликов': ['куликов', 'куликовв', 'куликоф'],
   'борис': ['борис', 'барис', 'борисс', 'боррис'],
   'миксология': ['миксология', 'миксологияя', 'миксологиа'],
@@ -50,7 +49,6 @@ const CLIENT_ALIASES = {
   'коко': ['коко', 'кокоо', 'коко джин', 'кокоджин'],
 };
 
-// ЯГОДЫ ПО ОСОБОМУ - ТОЛЬКО ЭТИ
 const CLIENT_PRICES = {
   'вкус востока': { 'клубника': 250, 'малина': 350, 'смородина': 650, 'смородина красная': 300, 'облепиха': 350, 'ежевика': 330, 'вишня': 520, 'голубика': 590, 'клюква': 620, 'маракуйя': 780, 'манго': 600 },
   'иксиан': { 'клубника': 250, 'малина': 350, 'смородина': 650, 'смородина красная': 300, 'облепиха': 350, 'ежевика': 330, 'вишня': 520, 'голубика': 590, 'клюква': 620, 'маракуйя': 780, 'манго': 600 },
@@ -59,19 +57,26 @@ const CLIENT_PRICES = {
   'мубарак': { 'клубника': 220, 'малина': 340, 'смородина': 640, 'облепиха': 340, 'манго': 600, 'маракуйя': 780 },
 };
 
-// ЛЁД / КУБИК / ГУРМЕ ПО 25 - ТОЛЬКО ЭТИ. Остальным - 30.
 const ICE_25_CLIENTS = ['мубарак', 'васаби', 'макаронная', 'куликов', 'борис', 'миксология', 'ваниль', 'искендер', 'американо', 'чокос', 'старый баку', 'шашлычная', 'коко', 'тидей'];
+// АДРЕСА - НЕ ЗАВЕДЕНИЯ И НЕ ТОВАР. Игнорируем после запятой.
+const ADDRESS_WORDS = ['джал', 'азия молл', 'азия', 'молл', 'политех', 'сухэ батора', 'сухэ', 'батора', 'юнусалиева', 'томми молл', 'томми', 'панфилова', 'куржун', 'мадиева', 'магистраль', 'жукеева', 'пудовкина', 'ахунбаева', 'манаса', 'московская', 'эркиндик', 'алам', 'аламедин', 'аламидин', 'скай', '1эт', '1 эт', 'эт'];
 
 function nowDate() {
   return new Date().toLocaleString('ru-RU', { timeZone: 'Asia/Bishkek', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
-
-// Заведение - до запятой, адрес - после запятой, его игнорируем. Азия Молл - адрес.
 function clientPart(text) {
   if (!text) return '';
   return (text || '').split(',')[0].trim();
 }
-
+function parseClientProduct(line) {
+  if (!line || !line.includes(',')) return null;
+  const idx = line.indexOf(',');
+  const left = line.slice(0, idx).trim();
+  const right = line.slice(idx + 1).trim();
+  if (!left || !right) return null;
+  if (!/\d/.test(right)) return null;
+  return { client: left, product: right };
+}
 function cleanWord(s) { return (s || '').toLowerCase().replace(/[^а-яa-zё]/g, '').replace(/ё/g, 'е'); }
 function levenshtein(a, b) {
   a = cleanWord(a); b = cleanWord(b);
@@ -87,7 +92,6 @@ function levenshtein(a, b) {
   }
   return dp[m][n];
 }
-// Допустимые ошибки - только для слов длиннее 3 букв
 function allowedErrors(len) { if (len <= 3) return 0; if (len <= 5) return 1; if (len <= 8) return 2; return 3; }
 function isFuzzyMatch(word, candidate) {
   const w = cleanWord(word), c = cleanWord(candidate);
@@ -125,24 +129,22 @@ function fuzzyContains(text, keyword) {
   return matched === kwWords.length;
 }
 function getIcePrice(line, forcedClient) {
-  const combined = ((line || '') + ' ' + (forcedClient || '')).toLowerCase();
-  // адрес после запятой не считаем клиентом
-  const clientOnly = clientPart(combined);
+  const fc = (forcedClient || '').toLowerCase();
   for (const k of ICE_25_CLIENTS) {
-    if (clientOnly.includes(k)) return 25;
+    if (fc.includes(k)) return 25;
     const aliases = CLIENT_ALIASES[k] || [];
-    for (const a of aliases) if (clientOnly.includes(a)) return 25;
+    for (const a of aliases) if (fc.includes(a)) return 25;
   }
-  // если клиент в самой строке до запятой
-  const lineClient = clientPart(line || '');
+  const lineClient = clientPart(line || '').toLowerCase();
   for (const k of ICE_25_CLIENTS) {
-    if (lineClient.toLowerCase().includes(k)) return 25;
+    if (lineClient.includes(k)) return 25;
+    const aliases = CLIENT_ALIASES[k] || [];
+    for (const a of aliases) if (lineClient.includes(a)) return 25;
   }
   return 30;
 }
 function extractClientFuzzy(text) {
   if (!text) return null;
-  // Ищем клиента только до запятой - после запятой адрес
   const searchText = clientPart(text);
   const low = searchText.toLowerCase();
   for (const [correct, aliases] of Object.entries(CLIENT_ALIASES)) {
@@ -244,6 +246,7 @@ function findPrice(line, forcedClient) {
     const keysAll = Object.keys(PRICES).sort((a,b) => b.length - a.length);
     for (const k of keysAll) { if (k === 'кубик' || k === 'лед' || k === 'лёд' || k === 'льда') continue; if (fuzzyContains(low, k)) return { name: `${clientName} - ${k}`, price: PRICES[k] }; }
     for (const w of words) { const f = fuzzyFind(w, Object.keys(PRICES)); if (f) return { name: `${clientName} - ${f} (исправлено)`, price: PRICES[f] }; }
+    // Товар не указан, только адрес + кг - значит лёд. Джал тут - адрес, а не товар.
     return { name: `${clientName} - лёд (кубик)`, price: icePrice };
   }
   if (fuzzyContains(low, 'лёд') || fuzzyContains(low, 'лед') || fuzzyContains(low, 'кубик') || fuzzyContains(low, 'гурме') || fuzzyContains(low, 'гурмэ') || fuzzyContains(low, 'льда')) return { name: 'лёд (кубик)', price: icePrice };
@@ -317,6 +320,14 @@ bot.on('text', (ctx) => {
     let msgs = []; let notes = []; let orderTotal = 0;
     for (let i = startIdx; i < lines.length; i++) {
       const line = lines[i];
+      const cp = parseClientProduct(line);
+      if (cp) {
+        currentClient = cp.client; st.client = currentClient;
+        const r = addOne(cp.product, mode, currentClient);
+        if (r.error) msgs.push(`⚠️ ${r.error}`);
+        else { msgs.push(`  ${line} = ${r.total} сом (${r.qty}кг x ${r.price} - ${r.name}) [${r.date}]`); orderTotal += r.total; }
+        continue;
+      }
       if (isClientHeader(line)) { currentClient = clientPart(line.replace(':', '').trim()); st.client = currentClient; msgs.push(`📍 ${currentClient}:`); continue; }
       if (isIgnoreLine(line)) { notes.push(line); continue; }
       const r = addOne(line, mode, currentClient);
@@ -326,6 +337,14 @@ bot.on('text', (ctx) => {
     let out = msgs.join('\n') + `\n\nСумма этой заявки: ${orderTotal} сом\nИтого ${mode}: ${totalOf(day[mode])} сом`;
     if (notes.length) out += `\n📝 Заметка (не считалось): ${notes.join(', ')}`;
     return ctx.reply(out);
+  }
+  const singleCp = parseClientProduct(text);
+  if (singleCp) {
+    st.client = singleCp.client;
+    const r = addOne(singleCp.product, mode, singleCp.client);
+    if (r.error) return ctx.reply(`⚠️ ${r.error}`);
+    const names = { nalichka: 'Наличка', beznal: 'Безнал', dolg: 'Долг' };
+    return ctx.reply(`✅ ${text} = ${r.total} сом (${r.qty}кг x ${r.price} - ${r.name}) [${r.date}]\nИтого ${names[mode]}: ${r.typeTotal} сом`);
   }
   if (isIgnoreLine(text)) return ctx.reply(`📝 Понял, заметка: ${text}\nНе считал как товар.`);
   if (isClientHeader(text)) { const c = clientPart(text.replace(':', '').trim()); st.client = c; return ctx.reply(`📍 Клиент: ${c}\nКидай теперь его товары по одному.`); }
