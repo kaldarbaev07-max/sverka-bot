@@ -2,27 +2,29 @@ const { Telegraf, Markup } = require('telegraf');
 const http = require('http');
 const bot = new Telegraf(process.env.BOT_TOKEN);
 
-// ===== Чтобы Render не усыплял бота =====
 const PORT = process.env.PORT || 3000;
 http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/plain' });
   res.end('Bot is alive!');
 }).listen(PORT, () => console.log('Server on ' + PORT));
 
-// ===== КНОПКИ ВНИЗУ =====
 const mainKeyboard = Markup.keyboard([
   ['💵 Наличка', '💳 Безнал', '➖ Долг'],
   ['🧾 Сверка', '🍓 Ягоды', '📋 Товары'],
-  ['🏪 Клиенты', '🗑 Сброс', '🍓 Сброс ягод'],
+  ['🏪 Клиенты', '💸 Долги', '🗑 Сброс'],
+  ['🍓 Сброс ягод', '🗑 Сброс долгов'],
 ]).resize();
 
-// ===== МЕНЮ КОМАНД =====
 bot.telegram.setMyCommands([
   { command: 'start', description: 'Показать кнопки' },
   { command: 'sverka', description: 'Сверка за день' },
   { command: 'yagody', description: 'Сколько каждой ягоды продано' },
   { command: 'tovary', description: 'Все товары и цены' },
   { command: 'clients', description: 'Все заведения с особым прайсом' },
+  { command: 'dolgi', description: 'Список должников' },
+  { command: 'oplata', description: 'Оплата долга: /oplata Мубарак 440' },
+  { command: 'del_dolg', description: 'Убрать должника: /del_dolg Мубарак' },
+  { command: 'ne_dolg', description: 'Не записывать в должники: /ne_dolg Васаби' },
   { command: 'add', description: 'Добавить товар: /add Киви 450' },
   { command: 'add_zavedenie', description: 'Новое заведение: /add_zavedenie Васаби' },
   { command: 'add_client', description: 'Цена для заведения: /add_client Васаби клубника 250' },
@@ -35,7 +37,6 @@ bot.telegram.setMyCommands([
   { command: 'sbros_all', description: 'Сбросить всё' },
 ]).catch(()=>{});
 
-// ===== ЦЕНЫ ДЛЯ ВСЕХ =====
 const PRICES = {
   'клубника': 270, 'клубники': 270, 'клубнику': 270,
   'малина': 380, 'малины': 380, 'малину': 380,
@@ -56,7 +57,6 @@ const PRICES = {
   'краш': 40, 'краша': 40,
 };
 
-// ===== ЦЕНЫ ДЛЯ ЗАВЕДЕНИЙ =====
 const CLIENT_PRICES = {
   'вкус востока': { 'клубника': 250, 'клубники': 250, 'малина': 350, 'малины': 350, 'черная смородина': 650, 'смородина': 650, 'смородины': 650, 'красная смородина': 300, 'смородина красная': 300, 'облепиха': 350, 'облепихи': 350, 'ежевика': 330, 'ежевики': 330, 'вишня': 520, 'вишни': 520, 'голубика': 590, 'голубики': 590, 'клюква': 620, 'клюквы': 620, 'маракуйя': 780, 'маракуя': 780, 'маракуйи': 780, 'маракуй': 780, 'манго': 600 },
   'иксиан': { 'клубника': 250, 'клубники': 250, 'малина': 350, 'малины': 350, 'черная смородина': 650, 'смородина': 650, 'смородины': 650, 'красная смородина': 300, 'смородина красная': 300, 'облепиха': 350, 'облепихи': 350, 'ежевика': 330, 'ежевики': 330, 'вишня': 520, 'вишни': 520, 'голубика': 590, 'голубики': 590, 'клюква': 620, 'клюквы': 620, 'маракуйя': 780, 'маракуя': 780, 'маракуйи': 780, 'маракуй': 780, 'манго': 600 },
@@ -66,7 +66,6 @@ const CLIENT_PRICES = {
   'мубарак': { 'клубника': 220, 'клубники': 220, 'малина': 340, 'малины': 340, 'черная смородина': 640, 'смородина': 640, 'смородины': 640, 'облепиха': 340, 'облепихи': 340, 'манго': 600, 'маракуйя': 780, 'маракуя': 780, 'маракуйи': 780, 'маракуй': 780 },
 };
 
-// ===== ЛЁД ПО 25 =====
 let ICE_25_KEYWORDS = [
   'мубарак', 'маарек', 'марек',
   'васаби',
@@ -83,6 +82,15 @@ let ICE_25_KEYWORDS = [
   'коко', 'коко джин',
   'тидей',
 ];
+
+// ===== ДОЛЖНИКИ =====
+// debtors = { 'мубарак': { total: 440, items: ['Клубника - 2кг = 440'] } }
+// excludeDebtors = клиенты, которых НЕ записываем в должники
+let debtors = {};
+let excludeDebtors = []; // сюда добавляется через /ne_dolg Васаби
+
+// Если хочешь сразу чтобы кто-то НЕ попадал в должники - впиши его сюда, например:
+// let excludeDebtors = ['васаби', 'тидей'];
 
 const CRASH_PRICE = 40;
 
@@ -168,6 +176,14 @@ function extractClientFuzzy(text) {
   return null;
 }
 
+// Проверка: надо ли клиента записывать в должники?
+function isExcludedFromDebtors(clientName) {
+  if (!clientName) return false;
+  const low = clientName.toLowerCase();
+  for (const ex of excludeDebtors) if (fuzzyContains(low, ex) || fuzzyContains(ex, low)) return true;
+  return false;
+}
+
 function isIgnoreLine(line) {
   const t = line.trim();
   const low = t.toLowerCase();
@@ -188,7 +204,6 @@ let userClient = {};
 
 function extractClient(text) { return extractClientFuzzy(text); }
 
-// ИСПРАВЛЕНО: без * и Markdown, обычный текст
 function tovaryText() {
   const seen = new Set();
   let lines = [];
@@ -209,10 +224,26 @@ function clientsText() {
   for (const [client, prices] of Object.entries(CLIENT_PRICES)) {
     const ice = getIcePrice('', client) === 25 ? 'лёд 25' : 'лёд 30';
     const items = Object.entries(prices).map(([k,v]) => `${k} ${v}`).join(', ');
-    out += `${client} (${ice})\n${items}\n\n`;
+    const excl = isExcludedFromDebtors(client) ? ' (НЕ в должники)' : '';
+    out += `${client} (${ice})${excl}\n${items}\n\n`;
   }
-  out += `Лёд по 25 также у: ${ICE_25_KEYWORDS.join(', ')}\n\nДобавить заведение: /add_zavedenie Васаби\nДобавить цену: /add_client Васаби клубника 250\nЛёд 25: /add_ice25 Васаби`;
+  out += `Лёд по 25 также у: ${ICE_25_KEYWORDS.join(', ')}\n`;
+  out += `Не записываются в должники: ${excludeDebtors.length ? excludeDebtors.join(', ') : 'никого'}\n\nДобавить заведение: /add_zavedenie Васаби\nДобавить цену: /add_client Васаби клубника 250\nЛёд 25: /add_ice25 Васаби`;
   return out;
+}
+
+// ===== ТЕКСТ СПИСКА ДОЛЖНИКОВ =====
+function dolgiText() {
+  const keys = Object.keys(debtors);
+  if (!keys.length) return `💸 ДОЛЖНИКИ\n\nДолжников нет ✅\n\nЧтобы добавить: нажми ➖ Долг и кинь заявку с именем клиента.\nЧтобы убрать: /del_dolg Мубарак\nЧастичная оплата: /oplata Мубарак 500`;
+  let total = 0;
+  let lines = [];
+  for (const k of keys) {
+    const d = debtors[k];
+    total += d.total;
+    lines.push(`${k} - ${d.total} сом\n  ${d.items.join(', ')}`);
+  }
+  return `💸 ДОЛЖНИКИ\n\n${lines.join('\n\n')}\n\n—————————\nИТОГО ДОЛГ: ${total} сом\n\nОплата: /oplata Мубарак 500\nУбрать: /del_dolg Мубарак\nУбрать всех: нажми 🗑 Сброс долгов`;
 }
 
 function findPrice(line, forcedClient) {
@@ -267,7 +298,8 @@ function totalOf(arr) { return arr.reduce((s, x) => s + x.total, 0); }
 
 function sverkaText() {
   const n = totalOf(day.nalichka), b = totalOf(day.beznal), d = totalOf(day.dolg);
-  return `🧾 СВЕРКА ЗА ДЕНЬ\n\n💵 Наличка: ${n} сом (${day.nalichka.length} поз.)\n💳 Безнал: ${b} сом (${day.beznal.length} поз.)\n➖ Долг: ${d} сом (${day.dolg.length} поз.)\n—————————\n📦 ИТОГО: ${n+b+d} сом\n\nНапиши /yagody - сколько каждой ягоды продано`;
+  const dolgTotal = Object.values(debtors).reduce((s,x) => s + x.total, 0);
+  return `🧾 СВЕРКА ЗА ДЕНЬ\n\n💵 Наличка: ${n} сом (${day.nalichka.length} поз.)\n💳 Безнал: ${b} сом (${day.beznal.length} поз.)\n➖ Долг за день: ${d} сом (${day.dolg.length} поз.)\n—————————\n📦 ИТОГО ЗА ДЕНЬ: ${n+b+d} сом\n💸 ВСЕГО ДОЛГОВ: ${dolgTotal} сом\n\nДолжники: /dolgi\nЯгоды: /yagody`;
 }
 
 function normalizeName(name) {
@@ -324,6 +356,17 @@ function parseClientAddressLine(line) {
   return { clientPart, rest, hasProduct, isIceOnly: !hasProduct };
 }
 
+// Добавление в должники
+function addToDebtors(clientName, lineText, total) {
+  if (!clientName) clientName = 'Без имени';
+  if (isExcludedFromDebtors(clientName)) return false; // не записываем
+  const key = clientName.toLowerCase();
+  if (!debtors[key]) debtors[key] = { total: 0, items: [] };
+  debtors[key].total += total;
+  debtors[key].items.push(`${lineText} = ${total} сом`);
+  return true;
+}
+
 function addOne(line, type, client) {
   const all = [...line.matchAll(/-?\s*(\d+[.,]?\d*)\s*(кг|kg)?/gi)];
   if (!all.length) return { error: 'нет количества' };
@@ -347,7 +390,12 @@ function addOne(line, type, client) {
   const fullLine = effectiveClient ? `${effectiveClient}: ${line}` : line;
   day[type].push({ line: fullLine, qty, name: found.name, price: found.price, total });
   berries.push({ qty, name: found.name, price: found.price, total });
-  return { ok: true, qty, name: found.name, price: found.price, total, typeTotal: totalOf(day[type]) };
+  // Если режим Долг - в должники
+  let inDebtors = false;
+  if (type === 'dolg') {
+    inDebtors = addToDebtors(effectiveClient, line, total);
+  }
+  return { ok: true, qty, name: found.name, price: found.price, total, typeTotal: totalOf(day[type]), inDebtors, debtorName: effectiveClient };
 }
 
 function isClientHeader(line) {
@@ -360,16 +408,61 @@ function isClientHeader(line) {
   return false;
 }
 
-bot.start((ctx) => ctx.reply('Привет! Бот сверки.\n\nЖми кнопки внизу 👇\n\n💵 Наличка - потом кидай заявки.\n🧾 Сверка - итог по деньгам\n🍓 Ягоды - сколько каждой ягоды', mainKeyboard));
-// ИСПРАВЛЕНО: везде обычный reply, без Markdown
+bot.start((ctx) => ctx.reply('Привет! Бот сверки.\n\nЖми кнопки внизу 👇\n\n💵 Наличка - потом кидай заявки.\n🧾 Сверка - итог по деньгам\n💸 Долги - кто должен\n🍓 Ягоды - сколько каждой ягоды', mainKeyboard));
 bot.command('sverka', (ctx) => ctx.reply(sverkaText(), mainKeyboard));
 bot.command('yagody', (ctx) => ctx.reply(yagodyText(), mainKeyboard));
 bot.command('prodazhi', (ctx) => ctx.reply(yagodyText(), mainKeyboard));
 bot.command('tovary', (ctx) => ctx.reply(tovaryText(), mainKeyboard));
 bot.command('clients', (ctx) => ctx.reply(clientsText(), mainKeyboard));
-bot.command('sbros', (ctx) => { day = { nalichka: [], beznal: [], dolg: [] }; ctx.reply('Деньги обнулены ✅\nРежим остался - кидай дальше.\nЯгоды НЕ тронуты.', mainKeyboard); });
+bot.command('dolgi', (ctx) => ctx.reply(dolgiText(), mainKeyboard));
+bot.command('sbros', (ctx) => { day = { nalichka: [], beznal: [], dolg: [] }; ctx.reply('Деньги обнулены ✅\nРежим остался - кидай дальше.\nЯгоды и Долги НЕ тронуты.\nДолги сбрасываются только кнопкой 🗑 Сброс долгов', mainKeyboard); });
 bot.command('sbros_yagody', (ctx) => { berries = []; ctx.reply('Ягоды обнулены ✅\nДеньги НЕ тронуты.', mainKeyboard); });
-bot.command('sbros_all', (ctx) => { day = { nalichka: [], beznal: [], dolg: [] }; berries = []; ctx.reply('Всё обнулено ✅ Деньги + ягоды.', mainKeyboard); });
+bot.command('sbros_dolgi', (ctx) => { debtors = {}; ctx.reply('Все долги обнулены ✅', mainKeyboard); });
+bot.command('sbros_all', (ctx) => { day = { nalichka: [], beznal: [], dolg: [] }; berries = []; debtors = {}; ctx.reply('Всё обнулено ✅ Деньги + ягоды + долги.', mainKeyboard); });
+
+// ===== ДОЛЖНИКИ: КОМАНДЫ =====
+bot.command('oplata', (ctx) => {
+  // /oplata Мубарак 500
+  const rest = ctx.message.text.replace(/^\/oplata\s*/i, '').trim();
+  const m = rest.match(/^(.+?)\s+(\d+)\s*$/);
+  if (!m) return ctx.reply('Пиши так: /oplata Мубарак 500', mainKeyboard);
+  const nameRaw = m[1].toLowerCase().trim();
+  const sum = parseFloat(m[2]);
+  const key = Object.keys(debtors).find(k => fuzzyContains(k, nameRaw) || fuzzyContains(nameRaw, k)) || nameRaw;
+  if (!debtors[key]) return ctx.reply(`У ${nameRaw} долга нет.`, mainKeyboard);
+  debtors[key].total -= sum;
+  debtors[key].items.push(`Оплата -${sum} сом`);
+  if (debtors[key].total <= 0) {
+    delete debtors[key];
+    return ctx.reply(`✅ ${key} - долг закрыт! Убран из списка должников.`, mainKeyboard);
+  }
+  ctx.reply(`✅ ${key} оплатил ${sum} сом\nОсталось должен: ${debtors[key].total} сом`, mainKeyboard);
+});
+bot.command('del_dolg', (ctx) => {
+  const nameRaw = ctx.message.text.replace(/^\/del_dolg\s*/i, '').trim().toLowerCase();
+  if (!nameRaw) return ctx.reply('Пиши так: /del_dolg Мубарак', mainKeyboard);
+  const key = Object.keys(debtors).find(k => fuzzyContains(k, nameRaw) || fuzzyContains(nameRaw, k));
+  if (!key) return ctx.reply(`Не нашел должника: ${nameRaw}`, mainKeyboard);
+  delete debtors[key];
+  ctx.reply(`✅ Убран из должников: ${key}`, mainKeyboard);
+});
+bot.command('ne_dolg', (ctx) => {
+  const name = ctx.message.text.replace(/^\/ne_dolg\s*/i, '').trim().toLowerCase();
+  if (!name) return ctx.reply('Пиши так: /ne_dolg Васаби', mainKeyboard);
+  if (!excludeDebtors.includes(name)) excludeDebtors.push(name);
+  // Если он уже в должниках - тоже убрать?
+  const key = Object.keys(debtors).find(k => fuzzyContains(k, name));
+  if (key) delete debtors[key];
+  ctx.reply(`✅ ${name} больше НЕ будет записываться в должники.\nЕго заявки в режиме Долг будут считаться в деньгах, но не в списке должников.\nВернуть: /dolg_da ${name}`, mainKeyboard);
+});
+bot.command('dolg_da', (ctx) => {
+  const name = ctx.message.text.replace(/^\/dolg_da\s*/i, '').trim().toLowerCase();
+  excludeDebtors = excludeDebtors.filter(e => e !== name);
+  ctx.reply(`✅ ${name} снова будет записываться в должники.`, mainKeyboard);
+});
+bot.command('spisok_ne_dolg', (ctx) => {
+  ctx.reply(`Клиенты, которых НЕ записываем в должники:\n${excludeDebtors.length ? excludeDebtors.join(', ') : 'никого'}\n\nДобавить: /ne_dolg Васаби\nУбрать из этого списка: /dolg_da Васаби`, mainKeyboard);
+});
 
 bot.command('add', (ctx) => {
   const args = ctx.message.text.replace(/^\/add\s*/i, '').trim().split(/\s+/);
@@ -444,18 +537,32 @@ bot.on('text', (ctx) => {
     return ctx.reply('Я тут ✅\nЖми кнопку внизу 👇\n💵 Наличка / 💳 Безнал / ➖ Долг', mainKeyboard);
   }
 
-  // ИСПРАВЛЕНО: проверяем по слову, эмодзи не важен
   if (low.includes('наличка')) { userMode[userId] = 'nalichka'; userClient[userId] = null; return ctx.reply('✅ Режим: НАЛИЧКА\nКидай заявки по одной.', mainKeyboard); }
   if (low.includes('безнал')) { userMode[userId] = 'beznal'; userClient[userId] = null; return ctx.reply('✅ Режим: БЕЗНАЛ\nКидай заявки по одной.', mainKeyboard); }
-  if (low.includes('долг')) { userMode[userId] = 'dolg'; userClient[userId] = null; return ctx.reply('✅ Режим: ДОЛГ\nКидай заявки по одной.', mainKeyboard); }
+  if (low.includes('долг') && !low.includes('долги') && !low.includes('сброс долгов')) { userMode[userId] = 'dolg'; userClient[userId] = null; return ctx.reply('✅ Режим: ДОЛГ\nКидай заявки с именем клиента - он попадет в список должников.\nПосмотреть должников: нажми 💸 Долги', mainKeyboard); }
 
-  // ВАЖНО: сначала проверяем "сброс ягод", потом просто "ягоды", иначе путается
+  if (low.includes('сброс долгов')) { debtors = {}; return ctx.reply('Все долги обнулены ✅', mainKeyboard); }
   if (low.includes('сброс ягод') || low.includes('сброс ягоды')) { berries = []; return ctx.reply('Ягоды обнулены ✅ Деньги не тронуты.', mainKeyboard); }
-  if (low.includes('сброс')) { day = { nalichka: [], beznal: [], dolg: [] }; return ctx.reply('Деньги обнулены ✅ Режим остался - кидай дальше.\nЯгоды не тронуты.', mainKeyboard); }
+  if (low.includes('сброс')) { day = { nalichka: [], beznal: [], dolg: [] }; return ctx.reply('Деньги обнулены ✅ Режим остался - кидай дальше.\nЯгоды и Долги НЕ тронуты.', mainKeyboard); }
   if (low.includes('сверка')) return ctx.reply(sverkaText(), mainKeyboard);
+  if (low.includes('долги') || low.includes('должники')) return ctx.reply(dolgiText(), mainKeyboard);
   if (low.includes('ягоды') || low.includes('по ягодам') || low.includes('продажи')) return ctx.reply(yagodyText(), mainKeyboard);
   if (low.includes('товары')) return ctx.reply(tovaryText(), mainKeyboard);
   if (low.includes('клиенты') || low.includes('заведения')) return ctx.reply(clientsText(), mainKeyboard);
+
+  // Быстрая оплата текстом: "Мубарак оплатил 500" или "оплата Мубарак 500"
+  if (low.includes('оплатил') || low.startsWith('оплата')) {
+    const m = text.match(/(\d+)\s*$/);
+    const namePart = text.replace(/оплатил|оплата/gi, '').replace(/\d+/g, '').trim();
+    if (m && namePart) {
+      const sum = parseFloat(m[1]);
+      const key = Object.keys(debtors).find(k => fuzzyContains(k, namePart) || fuzzyContains(namePart, k));
+      if (!key) return ctx.reply(`У ${namePart} долга нет.`, mainKeyboard);
+      debtors[key].total -= sum;
+      if (debtors[key].total <= 0) { delete debtors[key]; return ctx.reply(`✅ ${key} - долг закрыт! Убран из списка.`, mainKeyboard); }
+      return ctx.reply(`✅ ${key} оплатил ${sum} сом\nОсталось: ${debtors[key].total} сом`, mainKeyboard);
+    }
+  }
 
   if (low.startsWith('добавить ') || low.startsWith('добавь ')) {
     const rest = text.replace(/^добавить\s+/i, '').replace(/^добавь\s+/i, '').trim();
@@ -497,7 +604,15 @@ bot.on('text', (ctx) => {
       if (isIgnoreLine(line)) { notes.push(line); continue; }
       const r = addOne(line, mode, currentClient);
       if (r.error) msgs.push(`⚠️ ${r.error}`);
-      else { msgs.push(`  ${line} = ${r.total} сом (${r.qty}кг x ${r.price} - ${r.name})`); orderTotal += r.total; }
+      else {
+        let extra = '';
+        if (mode === 'dolg') {
+          if (r.inDebtors) extra = ` 💸 в должники: ${r.debtorName} должен теперь ${debtors[r.debtorName.toLowerCase()]?.total || r.total} сом`;
+          else extra = ` (не в должники)`;
+        }
+        msgs.push(`  ${line} = ${r.total} сом (${r.qty}кг x ${r.price} - ${r.name})${extra}`);
+        orderTotal += r.total;
+      }
     }
     let out = msgs.join('\n') + `\n\nСумма этой заявки: ${orderTotal} сом\nИтого ${mode}: ${totalOf(day[mode])} сом`;
     if (notes.length) out += `\n📝 Заметка (не считалось): ${notes.join(', ')}`;
@@ -512,7 +627,12 @@ bot.on('text', (ctx) => {
   const r = addOne(text, mode, userClient[userId]);
   if (r.error) return ctx.reply(`⚠️ ${r.error}`, mainKeyboard);
   const names = { nalichka: 'Наличка', beznal: 'Безнал', dolg: 'Долг' };
-  ctx.reply(`✅ ${text} = ${r.total} сом (${r.qty}кг x ${r.price} - ${r.name})\nИтого ${names[mode]}: ${r.typeTotal} сом`, mainKeyboard);
+  let extra = '';
+  if (mode === 'dolg') {
+    if (r.inDebtors) extra = `\n💸 В должники: ${r.debtorName} должен теперь ${debtors[r.debtorName.toLowerCase()]?.total} сом`;
+    else extra = `\n(не в должники - этот клиент в списке исключений)`;
+  }
+  ctx.reply(`✅ ${text} = ${r.total} сом (${r.qty}кг x ${r.price} - ${r.name})\nИтого ${names[mode]}: ${r.typeTotal} сом${extra}`, mainKeyboard);
 });
 
 bot.catch((err) => console.log('Ошибка бота:', err.message));
