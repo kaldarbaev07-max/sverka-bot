@@ -1,15 +1,25 @@
 const { Telegraf, Markup } = require('telegraf');
+const http = require('http');
 const bot = new Telegraf(process.env.BOT_TOKEN);
 
+// ===== Чтобы Render не усыплял бота =====
+const PORT = process.env.PORT || 3000;
+http.createServer((req, res) => {
+  res.writeHead(200, { 'Content-Type': 'text/plain' });
+  res.end('Bot is alive!');
+}).listen(PORT, () => console.log('Server on ' + PORT));
+
+// ===== КНОПКИ ВНИЗУ =====
 const mainKeyboard = Markup.keyboard([
   ['💵 Наличка', '💳 Безнал', '➖ Долг'],
   ['🧾 Сверка', '🍓 Ягоды', '📋 Товары'],
   ['🏪 Клиенты', '🗑 Сброс', '🍓 Сброс ягод'],
 ]).resize();
 
+// ===== МЕНЮ КОМАНД СЛЕВА ОТ ПОЛЯ ВВОДА =====
 bot.telegram.setMyCommands([
   { command: 'start', description: 'Показать кнопки' },
-  { command: 'sverka', description: '🧾 Сверка за день - деньги' },
+  { command: 'sverka', description: '🧾 Сверка за день' },
   { command: 'yagody', description: '🍓 Сколько каждой ягоды продано' },
   { command: 'tovary', description: '📋 Все товары и цены' },
   { command: 'clients', description: '🏪 Все заведения с особым прайсом' },
@@ -23,8 +33,9 @@ bot.telegram.setMyCommands([
   { command: 'sbros', description: '🗑 Сбросить только деньги' },
   { command: 'sbros_yagody', description: '🍓 Сбросить только ягоды' },
   { command: 'sbros_all', description: '🗑 Сбросить всё' },
-]);
+]).catch(()=>{});
 
+// ===== ЦЕНЫ ДЛЯ ВСЕХ =====
 const PRICES = {
   'клубника': 270, 'клубники': 270, 'клубнику': 270,
   'малина': 380, 'малины': 380, 'малину': 380,
@@ -45,6 +56,7 @@ const PRICES = {
   'краш': 40, 'краша': 40,
 };
 
+// ===== ЦЕНЫ ДЛЯ ЗАВЕДЕНИЙ =====
 const CLIENT_PRICES = {
   'вкус востока': { 'клубника': 250, 'клубники': 250, 'малина': 350, 'малины': 350, 'черная смородина': 650, 'смородина': 650, 'смородины': 650, 'красная смородина': 300, 'смородина красная': 300, 'облепиха': 350, 'облепихи': 350, 'ежевика': 330, 'ежевики': 330, 'вишня': 520, 'вишни': 520, 'голубика': 590, 'голубики': 590, 'клюква': 620, 'клюквы': 620, 'маракуйя': 780, 'маракуя': 780, 'маракуйи': 780, 'маракуй': 780, 'манго': 600 },
   'иксиан': { 'клубника': 250, 'клубники': 250, 'малина': 350, 'малины': 350, 'черная смородина': 650, 'смородина': 650, 'смородины': 650, 'красная смородина': 300, 'смородина красная': 300, 'облепиха': 350, 'облепихи': 350, 'ежевика': 330, 'ежевики': 330, 'вишня': 520, 'вишни': 520, 'голубика': 590, 'голубики': 590, 'клюква': 620, 'клюквы': 620, 'маракуйя': 780, 'маракуя': 780, 'маракуйи': 780, 'маракуй': 780, 'манго': 600 },
@@ -54,6 +66,7 @@ const CLIENT_PRICES = {
   'мубарак': { 'клубника': 220, 'клубники': 220, 'малина': 340, 'малины': 340, 'черная смородина': 640, 'смородина': 640, 'смородины': 640, 'облепиха': 340, 'облепихи': 340, 'манго': 600, 'маракуйя': 780, 'маракуя': 780, 'маракуйи': 780, 'маракуй': 780 },
 };
 
+// ===== ЛЁД ПО 25 =====
 let ICE_25_KEYWORDS = [
   'мубарак', 'маарек', 'марек',
   'васаби',
@@ -168,7 +181,6 @@ function isIgnoreLine(line) {
   return false;
 }
 
-const ICE_PRICE = 30;
 let day = { nalichka: [], beznal: [], dolg: [] };
 let berries = [];
 let userMode = {};
@@ -302,15 +314,11 @@ function yagodyText() {
   return `🍓 *ПРОДАЖИ - ПО ЯГОДАМ*\n\n${lines.join('\n')}\n—————————\n📦 Всего: *${totalQty}кг - ${totalSum} сом*\n\nЧтобы обнулить только ягоды: /sbros_yagody`;
 }
 
-// НОВОЕ: разбор строки "Клиент, адрес -70кг" или "Куликов,заря-20кг"
 function parseClientAddressLine(line) {
-  // Если есть запятая и кг - это "Клиент, адрес -70кг" или "Клиент, адрес Клубника 2кг"
   if (!line.includes(',')) return null;
   const parts = line.split(',');
   const clientPart = parts[0].trim();
   const rest = parts.slice(1).join(',').trim();
-  // rest = "боконбаева -70кг" или "заря-20кг" или "заря клубника 2кг"
-  // Проверяем, есть ли в rest товар (ягода) - если нет, то это лёд
   const hasProduct = Object.keys(PRICES).some(k => fuzzyContains(rest, k)) || isCrashWord(rest) || isIceWord(rest);
   return { clientPart, rest, hasProduct, isIceOnly: !hasProduct };
 }
@@ -320,15 +328,13 @@ function addOne(line, type, client) {
   if (!all.length) return { error: 'нет количества' };
   let withKg = all.filter(x => x[2]);
   let m = withKg.length ? withKg[withKg.length-1] : all[all.length-1];
-  const qty = Math.abs(parseFloat(m[1].replace(',', '.'))); // -70кг = 70кг
-  // НОВОЕ: "Макароная, боконбаева -70кг" -> клиент Макароная, товар лёд
+  const qty = Math.abs(parseFloat(m[1].replace(',', '.')));
   const parsed = parseClientAddressLine(line);
   let effectiveClient = client;
   let effectiveLine = line;
   if (parsed) {
     const foundClient = extractClient(parsed.clientPart) || parsed.clientPart;
     effectiveClient = foundClient;
-    // Если после запятой только адрес + кг - это лёд
     if (parsed.isIceOnly) {
       effectiveLine = 'лёд';
     } else {
@@ -345,7 +351,6 @@ function addOne(line, type, client) {
 
 function isClientHeader(line) {
   const t = line.trim();
-  // НОВОЕ: если есть кг и цифра - это НЕ заголовок, это заявка! Даже если есть запятая
   if (/кг|kg/i.test(t) && /\d/.test(t)) return false;
   if (t.endsWith(':') && !t.toLowerCase().includes('кг') && !t.toLowerCase().includes('kg')) return true;
   if (/\d/.test(t)) return false;
@@ -360,7 +365,6 @@ bot.command('yagody', (ctx) => ctx.replyWithMarkdown(yagodyText(), mainKeyboard)
 bot.command('prodazhi', (ctx) => ctx.replyWithMarkdown(yagodyText(), mainKeyboard));
 bot.command('tovary', (ctx) => ctx.replyWithMarkdown(tovaryText(), mainKeyboard));
 bot.command('clients', (ctx) => ctx.replyWithMarkdown(clientsText(), mainKeyboard));
-// ИСПРАВЛЕНО: Сброс НЕ сбрасывает режим Наличка/Безнал!
 bot.command('sbros', (ctx) => { day = { nalichka: [], beznal: [], dolg: [] }; ctx.reply('Деньги обнулены ✅\nРежим остался - кидай дальше.\nЯгоды НЕ тронуты.', mainKeyboard); });
 bot.command('sbros_yagody', (ctx) => { berries = []; ctx.reply('Ягоды обнулены ✅\nДеньги НЕ тронуты.', mainKeyboard); });
 bot.command('sbros_all', (ctx) => { day = { nalichka: [], beznal: [], dolg: [] }; berries = []; ctx.reply('Всё обнулено ✅ Деньги + ягоды.', mainKeyboard); });
@@ -433,6 +437,13 @@ bot.on('text', (ctx) => {
   const userId = ctx.from.id;
   const text = ctx.message.text.trim();
   const low = text.toLowerCase();
+
+  // Приветствия - чтобы бот отвечал на ayy / привет
+  if (['ayy','ау','ауу','привет','hello','hi','ку','эй','ты тут','ты здесь','ало','алло'].includes(low)) {
+    return ctx.reply('Я тут ✅\nЖми кнопку внизу 👇\n💵 Наличка / 💳 Безнал / ➖ Долг', mainKeyboard);
+  }
+
+  // КНОПКИ
   if (low === '💵 наличка' || low === 'наличка') { userMode[userId] = 'nalichka'; userClient[userId] = null; return ctx.reply('✅ Режим: НАЛИЧКА\nКидай заявки по одной.', mainKeyboard); }
   if (low === '💳 безнал' || low === 'безнал') { userMode[userId] = 'beznal'; userClient[userId] = null; return ctx.reply('✅ Режим: БЕЗНАЛ\nКидай заявки по одной.', mainKeyboard); }
   if (low === '➖ долг' || low === 'долг') { userMode[userId] = 'dolg'; userClient[userId] = null; return ctx.reply('✅ Режим: ДОЛГ\nКидай заявки по одной.', mainKeyboard); }
@@ -440,7 +451,6 @@ bot.on('text', (ctx) => {
   if (low === '🍓 ягоды' || low === 'ягоды' || low === 'по ягодам' || low === 'продажи' || low === '/yagody' || low === '/prodazhi') return ctx.replyWithMarkdown(yagodyText(), mainKeyboard);
   if (low === '📋 товары' || low === 'товары' || low === '/tovary') return ctx.replyWithMarkdown(tovaryText(), mainKeyboard);
   if (low === '🏪 клиенты' || low === 'клиенты' || low === 'заведения' || low === '/clients') return ctx.replyWithMarkdown(clientsText(), mainKeyboard);
-  // ИСПРАВЛЕНО: Сброс НЕ сбрасывает режим!
   if (low === '🗑 сброс' || low === 'сброс' || low === '/sbros') { day = { nalichka: [], beznal: [], dolg: [] }; return ctx.reply('Деньги обнулены ✅ Режим остался - кидай дальше.\nЯгоды не тронуты.', mainKeyboard); }
   if (low === '🍓 сброс ягод' || low === 'сброс ягоды' || low === 'сброс ягод' || low === '/sbros_yagody') { berries = []; return ctx.reply('Ягоды обнулены ✅ Деньги не тронуты.', mainKeyboard); }
   if (low === 'сброс все' || low === '/sbros_all') { day = { nalichka: [], beznal: [], dolg: [] }; berries = []; return ctx.reply('Всё обнулено ✅', mainKeyboard); }
@@ -502,6 +512,7 @@ bot.on('text', (ctx) => {
   ctx.reply(`✅ ${text} = ${r.total} сом (${r.qty}кг x ${r.price} - ${r.name})\nИтого ${names[mode]}: ${r.typeTotal} сом`, mainKeyboard);
 });
 
+bot.catch((err) => console.log('Ошибка бота:', err.message));
 bot.launch().then(() => console.log('Bot started!'));
 process.once('SIGINT', () => bot.stop('SIGINT'));
 process.once('SIGTERM', () => bot.stop('SIGTERM'));
