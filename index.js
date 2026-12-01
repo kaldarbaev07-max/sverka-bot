@@ -181,15 +181,13 @@ function yagodyText() {
 function findPrice(line, forcedClient) {
   let low = line.toLowerCase();
   let icePrice = getIcePrice(line, forcedClient);
-  if (fuzzyContains(low, 'мороженое шин лайн') || fuzzyContains(low, 'мороженое шинлайн') || fuzzyContains(low, 'мороженое шин') || fuzzyContains(low, 'шин лайн') || fuzzyContains(low, 'шинлайн')) {
+
+  // ===== ШИН / МОРОЖЕНОЕ - САМАЯ ПЕРВАЯ ПРОВЕРКА, ПРОСТАЯ, БЕЗ FUZZY =====
+  // Если в строке есть хоть намек на "морож" или "шин" - это сразу шинлайн 300
+  if (low.includes('морож') || low.includes('moro') || low.includes('шин') || low.includes('shin')) {
     return { name: 'шин лайн', price: 300 };
   }
-  const words = low.split(/[\s,\-:\/]+/).filter(Boolean);
-  for (const w of words) {
-    if (isFuzzyMatch(w, 'шин') || isFuzzyMatch(w, 'шинлайн') || isFuzzyMatch(w, 'мороженое')) {
-      return { name: 'шин лайн', price: 300 };
-    }
-  }
+
   let isBakh = fuzzyContains(low, 'бах') || low.includes('бах');
   if (isBakh) {
     let clean = low.replace(/бах/g, '').trim();
@@ -237,7 +235,7 @@ function isClientHeader(line) {
   return false;
 }
 
-bot.start((ctx) => ctx.reply('Привет! Бот сверки.\n\nНапиши: наличка\nПотом кидай заявки.\n\n/sverka - итог по деньгам\n/yagody - итог по ягодам\n/sbros - сбросить только деньги\n/sbros_yagody - сбросить только ягоды\n/sbros_all - сбросить всё'));
+bot.start((ctx) => ctx.reply('Привет! Бот сверки. ВЕРСИЯ 5 - мороженое=300\n\nНапиши: наличка\nПотом кидай заявки.\n\n/sverka - итог по деньгам\n/yagody - итог по ягодам\n/sbros - сбросить только деньги\n/sbros_yagody - сбросить только ягоды\n/sbros_all - сбросить всё'));
 bot.command('sverka', (ctx) => ctx.replyWithMarkdown(sverkaText()));
 bot.command('yagody', (ctx) => ctx.replyWithMarkdown(yagodyText()));
 bot.command('prodazhi', (ctx) => ctx.replyWithMarkdown(yagodyText()));
@@ -250,8 +248,6 @@ bot.on('text', (ctx) => {
   const st = getState(userId);
   const text = ctx.message.text.trim();
   const low = text.toLowerCase();
-  // ===== РЕЖИМ - ПОНИМАЕМ И С ЭМОДЗИ, И С БОЛЬШОЙ БУКВЫ =====
-  // убираем эмодзи и лишнее, оставляем только буквы
   const cleanMode = low.replace(/[^а-яa-zё]/gi, '');
   if (low.includes('наличка') || cleanMode.includes('наличка')) { st.mode = 'nalichka'; st.client = null; return ctx.reply('✅ Режим: НАЛИЧКА\nКидай заявки по одной.'); }
   if (low.includes('безнал') || cleanMode.includes('безнал')) { st.mode = 'beznal'; st.client = null; return ctx.reply('✅ Режим: БЕЗНАЛ\nКидай заявки по одной.'); }
