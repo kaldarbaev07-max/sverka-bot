@@ -91,7 +91,6 @@ function isFuzzyMatch(word, candidate) {
   const d = levenshtein(w, c);
   const allow = allowedErrors(Math.max(w.length, c.length));
   if (d <= allow) return true;
-  if (w[0] === c[0] && w[w.length-1] === c[c.length-1] && Math.abs(w.length - c.length) <= 1 && d <= allow + 1) return true;
   return false;
 }
 function fuzzyFind(word, candidates) {
