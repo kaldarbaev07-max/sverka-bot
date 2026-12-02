@@ -26,7 +26,6 @@ const P = (price, ...forms) => forms.forEach(f => PRICES[f] = price);
 P(270, 'клубника', 'клубники', 'клубнику');
 P(380, 'малина', 'малины', 'малину');
 P(660, 'смородина черная', 'черная смородина', 'смородина', 'смородины', 'смородину', 'черной смородины');
-// НОВОЕ: красная смородина - все вариации + крас смор
 P(310, 'смородина красная', 'красная смородина', 'красной смородины', 'красную смородину', 'красная смородину', 'красной смородину', 'смородины красной', 'смородину красную', 'смородина красной', 'красная смородин', 'красная смородинаа', 'крассная смородина', 'красная смародина', 'красная смародины', 'красная смородины', 'красная смородиной', 'смородина красную', 'красная смородина.', 'крас смор', 'красная смор', 'крас смородина', 'крас смородины', 'крас смородину', 'красмор', 'кр смородина', 'кр смор', 'крас смородиной', 'крас смород', 'крас смородин', 'крас смор.', 'крас. смор', 'красс смор', 'крас смородина красная', 'красная смор-на');
 P(360, 'облепиха', 'облепихи', 'облепиху');
 P(340, 'ежевика', 'ежевики'); P(550, 'вишня', 'вишни'); P(590, 'голубика', 'голубики'); P(620, 'клюква', 'клюквы');
@@ -46,7 +45,6 @@ const CLIENT_ALIASES = {
   'вкус востока': ['вкус востока', 'вкусвостока', 'вкус восток', 'фкус востока'],
   'иксиан': ['иксиан', 'иксианн', 'ксиан', 'икссиан', 'иксиян'],
   'макаронная': ['макаронная', 'макароная', 'макаронна', 'мокаронная'],
-  // ИЗМЕНЕНО: ванбакс - все вариации + опечатки вакбакс
   'ван бакс': ['ван бакс', 'ванбакс', 'ван баксс', 'вакбакс', 'вак бакс'], 'ванбакс': ['ванбакс', 'ван бакс', 'вакбакс', 'вак бакс'],
   'мубарак': ['мубарак', 'мубаракк', 'муборак', 'маарек', 'марек', 'мобарак'],
   'трюфель': ['трюфель', 'труфель', 'трюфел'], 'парк паб': ['парк паб', 'паркпаб', 'парк пуб'],
@@ -59,7 +57,6 @@ const CLIENT_ALIASES = {
 };
 
 const BASE250 = { 'клубника': 250, 'клубники': 250, 'малина': 350, 'малины': 350 };
-// НОВОЕ: красная смородина 300 для клиентов + крас смор
 const SM650 = { 'черная смородина': 650, 'смородина': 650, 'смородины': 650, 'красная смородина': 300, 'смородина красная': 300, 'красной смородины': 300, 'красную смородину': 300, 'красная смородину': 300, 'красной смородину': 300, 'смородины красной': 300, 'смородину красную': 300, 'крассная смородина': 300, 'красная смародина': 300, 'красная смородины': 300, 'крас смор': 300, 'красная смор': 300, 'крас смородина': 300, 'крас смородины': 300, 'крас смородину': 300, 'красмор': 300, 'кр смородина': 300, 'кр смор': 300, 'крас смородиной': 300, 'крас смород': 300, 'крас смородин': 300, 'красс смор': 300 };
 const SM640 = { 'черная смородина': 640, 'смородина': 640, 'смородины': 640 };
 const OB350 = { 'облепиха': 350, 'облепихи': 350 }; const OB340 = { 'облепиха': 340, 'облепихи': 340 };
@@ -75,7 +72,6 @@ const CLIENT_PRICES = {
 };
 
 let ICE_25_KEYWORDS = ['мубарак', 'васаби', 'макаронная', 'макарон', 'макароная', 'куликов', 'борис', 'миксология', 'ванила', 'ваниль', 'искендер', 'американо', 'чокос', 'старый баку', 'шашлычная', 'коко', 'коко джин', 'тидей'];
-// ИЗМЕНЕНО: убираем всё с "бакс" из списка 25 - ванбакс всегда 30
 ICE_25_KEYWORDS = ICE_25_KEYWORDS.filter(k => k !== 'шот бар' && k !== 'шотбар' && k !== 'шот-бар' && !k.includes('бакс'));
 delete CLIENT_PRICES['шот бар']; delete CLIENT_ALIASES['шот бар'];
 
@@ -120,10 +116,20 @@ function fuzzyFind(word, candidates) {
   for (const c of candidates) { if (!isFuzzyMatch(w, c)) continue; const d = levenshtein(w, cleanWord(c)); if (d < bestDist) { best = c; bestDist = d; } }
   return best;
 }
+// ИЗМЕНЕНО: каждое слово проверяется по отдельности + слитное написание
 function fuzzyContains(text, keyword) {
   const low = (text || '').toLowerCase(); const kwWords = keyword.toLowerCase().split(/\s+/);
   const txtWords = low.split(/[\s,\-:\/]+/).filter(Boolean);
+  // Слитное: кокоджин = коко джин, вкуствостока = вкус востока
+  if (kwWords.length > 1) {
+    const txtJoined = txtWords.join('');
+    const kwJoined = kwWords.join('');
+    if (txtJoined === kwJoined) return true;
+    if (txtWords.some(tw => cleanWord(tw) === kwJoined)) return true;
+    if (txtWords.some(tw => isFuzzyMatch(tw, kwJoined))) return true;
+  }
   if (kwWords.length === 1) { for (const tw of txtWords) { if (tw === keyword.toLowerCase()) return true; if (isFuzzyMatch(tw, keyword.toLowerCase())) return true; } return false; }
+  // По отдельности: нужны ВСЕ слова, одно слово не подходит
   let matched = 0; for (const kw of kwWords) { for (const tw of txtWords) if (tw === kw || isFuzzyMatch(tw, kw)) { matched++; break; } }
   return matched === kwWords.length;
 }
@@ -148,24 +154,32 @@ function isFuzzyMatchIce(word, candidate) {
   if (w[0] === c[0] && w[w.length - 1] === c[c.length - 1] && d <= allowedErrorsIce(Math.max(w.length, c.length)) + 1) return true;
   return false;
 }
+// ИЗМЕНЕНО: каждое слово в названии проверяется по отдельности + слитное
 function getIcePrice(line, forcedClient) {
   const fc = clientPart(forcedClient || '').toLowerCase().trim();
   const lineClient = (line && line.includes(',')) ? clientPart(line || '').toLowerCase().trim() : '';
-  // ИЗМЕНЕНО: Ванбакс - ВСЕ вариации (ванбакс, ван бакс, вакбакс и т.д.) - всегда лёд по 30
   const isVanbaks = (s) => cleanWord(s || '').includes('бакс');
   if (isVanbaks(fc) || isVanbaks(lineClient)) return 30;
   if (fc === 'шот бар' || fc === 'шотбар' || fc === 'шот-бар') return 30;
   if (lineClient === 'шот бар' || lineClient === 'шотбар') return 30;
   if (fc.startsWith('мараш') || lineClient.startsWith('мараш')) return 30;
   const splitWords = (s) => (s || '').toLowerCase().split(/[\s,\-:\/]+/).filter(w => w && !/\d/.test(w) && w !== 'кубик' && w !== 'кг' && w !== 'лед' && w !== 'лёд' && w !== 'льда' && w !== 'краш');
+  const fcWords = splitWords(fc);
+  const lineWords = splitWords(lineClient);
   for (const k of ICE_25_KEYWORDS) {
     if (fc === k || lineClient === k) return 25;
-    if (k.length >= 7 && (fc.startsWith(k) || (lineClient && lineClient.startsWith(k)))) return 25;
     if (fc.includes(' ' + k) || (lineClient && lineClient.includes(' ' + k))) return 25;
-    for (const w of splitWords(fc)) if (isFuzzyMatchIce(w, k)) return 25;
-    for (const w of splitWords(lineClient)) if (isFuzzyMatchIce(w, k)) return 25;
-    if (k.includes(' ') && isFuzzyMatchIce(fc, k)) return 25;
-    if (k.includes(' ') && lineClient && isFuzzyMatchIce(lineClient, k)) return 25;
+    const kw = k.split(/\s+/);
+    // Слитное: кокоджин = коко джин, старыйбаку = старый баку
+    const fcJoined = fcWords.join('');
+    const lineJoined = lineWords.join('');
+    const kwJoined = kw.join('');
+    if (fcJoined === kwJoined || lineJoined === kwJoined) return 25;
+    if (fcJoined && isFuzzyMatchIce(fcJoined, kwJoined)) return 25;
+    if (lineJoined && isFuzzyMatchIce(lineJoined, kwJoined)) return 25;
+    // По отдельности: нужны ВСЕ слова
+    if (kw.every(w => fcWords.some(x => x === w || isFuzzyMatchIce(x, w)))) return 25;
+    if (kw.every(w => lineWords.some(x => x === w || isFuzzyMatchIce(x, w)))) return 25;
   }
   if (ICE_25_KEYWORDS.includes(fc)) return 25; return 30;
 }
