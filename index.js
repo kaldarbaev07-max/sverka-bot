@@ -46,7 +46,8 @@ const CLIENT_ALIASES = {
   'вкус востока': ['вкус востока', 'вкусвостока', 'вкус восток', 'фкус востока'],
   'иксиан': ['иксиан', 'иксианн', 'ксиан', 'икссиан', 'иксиян'],
   'макаронная': ['макаронная', 'макароная', 'макаронна', 'мокаронная'],
-  'ван бакс': ['ван бакс', 'ванбакс', 'ван баксс'], 'ванбакс': ['ванбакс', 'ван бакс'],
+  // ИЗМЕНЕНО: ванбакс - все вариации + опечатки вакбакс
+  'ван бакс': ['ван бакс', 'ванбакс', 'ван баксс', 'вакбакс', 'вак бакс'], 'ванбакс': ['ванбакс', 'ван бакс', 'вакбакс', 'вак бакс'],
   'мубарак': ['мубарак', 'мубаракк', 'муборак', 'маарек', 'марек', 'мобарак'],
   'трюфель': ['трюфель', 'труфель', 'трюфел'], 'парк паб': ['парк паб', 'паркпаб', 'парк пуб'],
   'васаби': ['васаби', 'всаби', 'васабби', 'восаби'], 'тидей': ['тидей', 'тидэй', 'тидейй', 'тиди'],
@@ -74,7 +75,8 @@ const CLIENT_PRICES = {
 };
 
 let ICE_25_KEYWORDS = ['мубарак', 'васаби', 'макаронная', 'макарон', 'макароная', 'куликов', 'борис', 'миксология', 'ванила', 'ваниль', 'искендер', 'американо', 'чокос', 'старый баку', 'шашлычная', 'коко', 'коко джин', 'тидей'];
-ICE_25_KEYWORDS = ICE_25_KEYWORDS.filter(k => k !== 'шот бар' && k !== 'шотбар' && k !== 'шот-бар');
+// ИЗМЕНЕНО: убираем всё с "бакс" из списка 25 - ванбакс всегда 30
+ICE_25_KEYWORDS = ICE_25_KEYWORDS.filter(k => k !== 'шот бар' && k !== 'шотбар' && k !== 'шот-бар' && !k.includes('бакс'));
 delete CLIENT_PRICES['шот бар']; delete CLIENT_ALIASES['шот бар'];
 
 let debtors = {}, monthly = {}, excludeDebtors = ['мубарак'], monthlyClients = ['мубарак'];
@@ -149,6 +151,9 @@ function isFuzzyMatchIce(word, candidate) {
 function getIcePrice(line, forcedClient) {
   const fc = clientPart(forcedClient || '').toLowerCase().trim();
   const lineClient = (line && line.includes(',')) ? clientPart(line || '').toLowerCase().trim() : '';
+  // ИЗМЕНЕНО: Ванбакс - ВСЕ вариации (ванбакс, ван бакс, вакбакс и т.д.) - всегда лёд по 30
+  const isVanbaks = (s) => cleanWord(s || '').includes('бакс');
+  if (isVanbaks(fc) || isVanbaks(lineClient)) return 30;
   if (fc === 'шот бар' || fc === 'шотбар' || fc === 'шот-бар') return 30;
   if (lineClient === 'шот бар' || lineClient === 'шотбар') return 30;
   if (fc.startsWith('мараш') || lineClient.startsWith('мараш')) return 30;
@@ -240,7 +245,7 @@ function totalOf(arr) { return arr.reduce((s, x) => s + x.total, 0); }
 function sverkaText() {
   const n = totalOf(day.nalichka), b = totalOf(day.beznal), d = totalOf(day.dolg);
   const dolgTotal = Object.values(debtors).reduce((s, x) => s + x.total, 0); const mesyacTotal = Object.values(monthly).reduce((s, x) => s + x.total, 0);
-  return `🧾 СВЕРКА ЗА ДЕНЬ\n\n💵 Наличка: ${n} сом (${day.nalichka.length} поз.)\n💳 Безнал: ${b} сом (${day.beznal.length} поз.)\n➖ Долг за день: ${d} сом (${day.dolg.length} поз.)\n—————————\n📦 ИТОГО ЗА ДЕНЬ: ${n + b + d} сом\n💸 ВСЕГО ДОЛГОВ: ${dolgTotal} сом\n📅 ЗА МЕСЯЦ: ${mesyacTotal} сом\n\nДолжники: /dolgi\nЗа месяц: /mesyac\nЯгоды: /yagody`;
+  return `🧾 СВЕРКА ЗА ДЕНЬ\n\n💵 Наличка: ${n} сом (${day.nalichka.length} поз.)\n💳 Безнал: ${b} сом (${day.beznal.length} поз.)\n➖ Долг за день: ${d} сом (${day.dolg.length} поз.)\n—————————\n📦 ИТОГО ЗА ДЕНЬ: ${n + b + d} сом\n💸 ВСЕГО ДОЛГОВ: ${dolgTotal} сом\n💸 ДОЛГИ ПЕРЕЧИСЛЕНИЕМ: ${mesyacTotal} сом\n\nДолжники: /dolgi\nЗа месяц: /mesyac\nЯгоды: /yagody`;
 }
 function normalizeName(name) {
   let n = name.toLowerCase();
