@@ -170,11 +170,9 @@ function getIcePrice(line, forcedClient) {
     if (fc.includes(' ' + k) || (lineClient && lineClient.includes(' ' + k))) return 25;
     const kw = k.split(/\s+/);
     const kwJoined = kw.join('');
-    // Слитное - только точное: кокоджин = коко джин, а саламбаку != старыйбаку
     const fcJoined = fcWords.join('');
     const lineJoined = lineWords.join('');
     if (fcJoined === kwJoined || lineJoined === kwJoined || lineFullJoined === kwJoined) return 25;
-    // По отдельности - нужны ВСЕ слова
     if (kw.every(w => fcWords.some(x => x === w || isFuzzyMatchIce(x, w)))) return 25;
     if (kw.every(w => lineWords.some(x => x === w || isFuzzyMatchIce(x, w)))) return 25;
     if (kw.every(w => lineFullWords.some(x => x === w || isFuzzyMatchIce(x, w)))) return 25;
@@ -278,7 +276,8 @@ function yagodyText() {
 }
 function parseStrictLine(line) {
   const t = line.trim(); if (!t) return null;
-  if (t.endsWith(':') && !/\d/.test(t)) { if (t.includes(',')) { const client = t.split(',')[0].trim(); const address = t.slice(t.indexOf(',') + 1).replace(/:$/, '').trim(); return { kind: 'header', client, address, raw: t }; } return { kind: 'header', client: t.replace(/:$/, '').trim(), address: '', raw: t }; }
+  // ИЗМЕНЕНО: строка с : в конце - всегда заголовок, даже если в адресе номер дома (119)
+  if (t.endsWith(':')) { if (t.includes(',')) { const client = t.split(',')[0].trim(); const address = t.slice(t.indexOf(',') + 1).replace(/:$/, '').trim(); return { kind: 'header', client, address, raw: t }; } return { kind: 'header', client: t.replace(/:$/, '').trim(), address: '', raw: t }; }
   if (t.includes(',')) {
     const client = t.split(',')[0].trim(); const rest = t.slice(t.indexOf(',') + 1).trim();
     if (!rest.includes('-') && !/\d/.test(rest)) return { kind: 'header', client, address: rest, raw: t };
@@ -385,7 +384,8 @@ bot.on('text', (ctx) => {
       const line = lines[i]; const parsed = parseStrictLine(line);
       if (parsed && parsed.kind === 'header') { currentClient = extractClient(parsed.client) || parsed.client; userClient[userId] = currentClient; msgs.push(`📍 ${currentClient}, ${parsed.address}:`); continue; }
       if (isIgnoreLine(line)) { notes.push(line); continue; }
-      if (line.includes(',') && !line.includes('-') && /\d/.test(line)) { msgs.push(`⚠️ Неправильный формат: ${line}\nПиши строго: Заведение, адрес - товар`); continue; }
+      // ИЗМЕНЕНО: строки с : в конце - заголовок, не ошибка формата
+      if (line.includes(',') && !line.includes('-') && /\d/.test(line) && !line.trim().endsWith(':')) { msgs.push(`⚠️ Неправильный формат: ${line}\nПиши строго: Заведение, адрес - товар`); continue; }
       const r = addOne(line, mode, currentClient);
       if (r.error) msgs.push(`⚠️ ${r.error} - ${line}`);
       else { let extra = ''; if (mode === 'dolg') { if (r.inMonthly) extra = ` 📅 за месяц: ${r.debtorName} за месяц теперь ${monthly[r.debtorName.toLowerCase()]?.total} сом`; else if (r.inDebtors) extra = ` 💸 в должники: ${r.debtorName} должен теперь ${debtors[r.debtorName.toLowerCase()]?.total} сом`; else extra = ` (не в должники)`; } msgs.push(`  ${line} = ${r.total} сом (${r.qty}кг x ${r.price} - ${r.name})${extra}`); orderTotal += r.total; }
