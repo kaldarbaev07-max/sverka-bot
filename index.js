@@ -116,20 +116,17 @@ function fuzzyFind(word, candidates) {
   for (const c of candidates) { if (!isFuzzyMatch(w, c)) continue; const d = levenshtein(w, cleanWord(c)); if (d < bestDist) { best = c; bestDist = d; } }
   return best;
 }
-// ИЗМЕНЕНО: каждое слово проверяется по отдельности + слитное написание
+// ИЗМЕНЕНО: каждое слово по отдельности + слитное только точное
 function fuzzyContains(text, keyword) {
   const low = (text || '').toLowerCase(); const kwWords = keyword.toLowerCase().split(/\s+/);
   const txtWords = low.split(/[\s,\-:\/]+/).filter(Boolean);
-  // Слитное: кокоджин = коко джин, вкуствостока = вкус востока
   if (kwWords.length > 1) {
     const txtJoined = txtWords.join('');
     const kwJoined = kwWords.join('');
     if (txtJoined === kwJoined) return true;
     if (txtWords.some(tw => cleanWord(tw) === kwJoined)) return true;
-    if (txtWords.some(tw => isFuzzyMatch(tw, kwJoined))) return true;
   }
   if (kwWords.length === 1) { for (const tw of txtWords) { if (tw === keyword.toLowerCase()) return true; if (isFuzzyMatch(tw, keyword.toLowerCase())) return true; } return false; }
-  // По отдельности: нужны ВСЕ слова, одно слово не подходит
   let matched = 0; for (const kw of kwWords) { for (const tw of txtWords) if (tw === kw || isFuzzyMatch(tw, kw)) { matched++; break; } }
   return matched === kwWords.length;
 }
@@ -154,32 +151,33 @@ function isFuzzyMatchIce(word, candidate) {
   if (w[0] === c[0] && w[w.length - 1] === c[c.length - 1] && d <= allowedErrorsIce(Math.max(w.length, c.length)) + 1) return true;
   return false;
 }
-// ИЗМЕНЕНО: каждое слово в названии проверяется по отдельности + слитное
+// ИЗМЕНЕНО: каждое слово по отдельности + слитное только точное + формат без запятой
 function getIcePrice(line, forcedClient) {
   const fc = clientPart(forcedClient || '').toLowerCase().trim();
   const lineClient = (line && line.includes(',')) ? clientPart(line || '').toLowerCase().trim() : '';
   const isVanbaks = (s) => cleanWord(s || '').includes('бакс');
-  if (isVanbaks(fc) || isVanbaks(lineClient)) return 30;
+  if (isVanbaks(fc) || isVanbaks(lineClient) || isVanbaks(line)) return 30;
   if (fc === 'шот бар' || fc === 'шотбар' || fc === 'шот-бар') return 30;
   if (lineClient === 'шот бар' || lineClient === 'шотбар') return 30;
   if (fc.startsWith('мараш') || lineClient.startsWith('мараш')) return 30;
   const splitWords = (s) => (s || '').toLowerCase().split(/[\s,\-:\/]+/).filter(w => w && !/\d/.test(w) && w !== 'кубик' && w !== 'кг' && w !== 'лед' && w !== 'лёд' && w !== 'льда' && w !== 'краш');
   const fcWords = splitWords(fc);
   const lineWords = splitWords(lineClient);
+  const lineFullWords = splitWords(line);
+  const lineFullJoined = lineFullWords.join('');
   for (const k of ICE_25_KEYWORDS) {
     if (fc === k || lineClient === k) return 25;
     if (fc.includes(' ' + k) || (lineClient && lineClient.includes(' ' + k))) return 25;
     const kw = k.split(/\s+/);
-    // Слитное: кокоджин = коко джин, старыйбаку = старый баку
+    const kwJoined = kw.join('');
+    // Слитное - только точное: кокоджин = коко джин, а саламбаку != старыйбаку
     const fcJoined = fcWords.join('');
     const lineJoined = lineWords.join('');
-    const kwJoined = kw.join('');
-    if (fcJoined === kwJoined || lineJoined === kwJoined) return 25;
-    if (fcJoined && isFuzzyMatchIce(fcJoined, kwJoined)) return 25;
-    if (lineJoined && isFuzzyMatchIce(lineJoined, kwJoined)) return 25;
-    // По отдельности: нужны ВСЕ слова
+    if (fcJoined === kwJoined || lineJoined === kwJoined || lineFullJoined === kwJoined) return 25;
+    // По отдельности - нужны ВСЕ слова
     if (kw.every(w => fcWords.some(x => x === w || isFuzzyMatchIce(x, w)))) return 25;
     if (kw.every(w => lineWords.some(x => x === w || isFuzzyMatchIce(x, w)))) return 25;
+    if (kw.every(w => lineFullWords.some(x => x === w || isFuzzyMatchIce(x, w)))) return 25;
   }
   if (ICE_25_KEYWORDS.includes(fc)) return 25; return 30;
 }
